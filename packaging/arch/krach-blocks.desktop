@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Krach Blocks
+GenericName=Block coding for Kotlin
+Comment=Snap blocks together, run them, and read the Kotlin they mean
+Exec=krach-blocks
+Icon=krach-blocks
+Terminal=false
+Categories=Development;IDE;Education;
+Keywords=kotlin;blocks;scratch;programming;teaching;
+StartupWMClass=dev.krach.blocks.desktop.MainKt

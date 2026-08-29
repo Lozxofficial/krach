@@ -170,6 +170,15 @@ fun List<DropTarget>.nearestTo(anchor: Pt, radius: Float, dragged: List<Block>):
     return best
 }
 
+/** The slot item a [DropTarget.Slot] refers to, so the editor can outline where a block will land. */
+fun WorkspaceLayout.slotItem(blockId: String, slotName: String): SlotItem? =
+    block(blockId)
+        ?.bars
+        ?.asSequence()
+        ?.flatMap { it.items.asSequence() }
+        ?.filterIsInstance<SlotItem>()
+        ?.firstOrNull { it.part.name == slotName }
+
 /** What sits under a point on the canvas. */
 sealed interface Hit {
     val block: BlockLayout

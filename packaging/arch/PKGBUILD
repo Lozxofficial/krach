@@ -1,0 +1,54 @@
+# Maintainer: Krach Blocks contributors
+#
+# Builds the desktop app from the checkout this PKGBUILD lives in:
+#
+#     cd packaging/arch && makepkg -si
+#
+# The produced package carries its own Java runtime (jpackage bundles one), so nothing but a
+# desktop is needed at run time.
+
+pkgname=krach-blocks
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Block coding for Kotlin - snap blocks together, run them, and read the Kotlin they mean"
+arch=('x86_64' 'aarch64')
+url="https://github.com/lozxofficial/krach"
+license=('custom')
+depends=('hicolor-icon-theme')
+makedepends=('java-environment>=17')
+# The bundled runtime must not be stripped or it stops working.
+options=('!strip' '!debug')
+source=()
+sha256sums=()
+
+_root() {
+    cd "$startdir/../.." && pwd
+}
+
+build() {
+    cd "$(_root)"
+    ./gradlew --no-daemon --console=plain :desktopApp:createReleaseDistributable
+}
+
+package() {
+    local root app_dir launcher
+    root="$(_root)"
+    app_dir="$(find "$root/desktopApp/build/compose/binaries/main-release/app" \
+        -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+    if [ -z "$app_dir" ]; then
+        echo "No app image found - did the build step run?" >&2
+        return 1
+    fi
+
+    install -dm755 "$pkgdir/opt/$pkgname"
+    cp -a "$app_dir/." "$pkgdir/opt/$pkgname/"
+
+    launcher="$(find "$pkgdir/opt/$pkgname/bin" -maxdepth 1 -type f | head -n 1)"
+    install -dm755 "$pkgdir/usr/bin"
+    ln -s "/opt/$pkgname/bin/$(basename "$launcher")" "$pkgdir/usr/bin/$pkgname"
+
+    install -Dm644 "$startdir/krach-blocks.desktop" \
+        "$pkgdir/usr/share/applications/$pkgname.desktop"
+    install -Dm644 "$root/packaging/icons/icon.png" \
+        "$pkgdir/usr/share/icons/hicolor/512x512/apps/$pkgname.png"
+}
