@@ -47,9 +47,10 @@ fun OutputPanel(state: EditorState, modifier: Modifier = Modifier) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Console") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Kotlin") })
         }
+        // weight, not fillMaxSize: a Column child that fills would overflow past the tabs.
         when (tab) {
-            0 -> ConsolePanel(state, Modifier.fillMaxSize())
-            else -> CodePanel(state, Modifier.fillMaxSize())
+            0 -> ConsolePanel(state, Modifier.weight(1f).fillMaxWidth())
+            else -> CodePanel(state, Modifier.weight(1f).fillMaxWidth())
         }
     }
 }
@@ -141,7 +142,7 @@ fun CodePanel(state: EditorState, modifier: Modifier = Modifier) {
             CopyButton(code)
         }
         HorizontalDivider()
-        SelectionContainer(Modifier.fillMaxSize()) {
+        SelectionContainer(Modifier.weight(1f).fillMaxWidth()) {
             Text(
                 text = code,
                 fontFamily = FontFamily.Monospace,

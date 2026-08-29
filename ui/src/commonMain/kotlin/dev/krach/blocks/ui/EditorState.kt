@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import dev.krach.blocks.codegen.KotlinCodeGen
+import dev.krach.blocks.editor.DragResolver
 import dev.krach.blocks.layout.BlockLayout
 import dev.krach.blocks.layout.BlockLayouter
 import dev.krach.blocks.layout.DropTarget
@@ -15,15 +16,14 @@ import dev.krach.blocks.layout.LayoutMetrics
 import dev.krach.blocks.layout.Pt
 import dev.krach.blocks.layout.TextMeasure
 import dev.krach.blocks.layout.WorkspaceLayout
-import dev.krach.blocks.layout.dropTargets
 import dev.krach.blocks.layout.hitTest
-import dev.krach.blocks.layout.nearestTo
 import dev.krach.blocks.model.Block
 import dev.krach.blocks.model.BlockSpec
 import dev.krach.blocks.model.Catalog
 import dev.krach.blocks.model.Edits
 import dev.krach.blocks.model.FieldKind
 import dev.krach.blocks.model.Part
+import dev.krach.blocks.model.SlotType
 import dev.krach.blocks.model.Workspace
 import dev.krach.blocks.project.ProjectSerialization
 import dev.krach.blocks.project.ProjectStore
@@ -231,17 +231,17 @@ class EditorState(
 
     /** Starts a drag on whatever is under the pointer. Returns false when nothing was grabbed. */
     fun startCanvasDrag(canvasLocal: Offset): Boolean {
-        cancelFieldEditor()
+        dismissFieldEditor()
         val point = toWorkspace(canvasLocal)
         val hit = layout().hitTest(point.x, point.y) ?: return false
         val blockLayout = hit.block
         val previous = workspace
-        val (without, blocks) = Edits.extract(workspace, hit.block.id)
-        if (blocks.isEmpty()) return false
-        workspace = without
-        selectedBlockId = blocks.first().id
+        val lift = DragResolver.lift(workspace, hit.block.id)
+        if (lift.isEmpty) return false
+        workspace = lift.workspace
+        selectedBlockId = lift.blocks.first().id
         drag = DragState(
-            blocks = blocks,
+            blocks = lift.blocks,
             pointer = canvasLocal + canvasOrigin,
             grab = Offset(point.x - blockLayout.rect.x, point.y - blockLayout.rect.y),
             source = DragSource.Canvas(previous),
@@ -250,7 +250,7 @@ class EditorState(
     }
 
     fun startPaletteDrag(spec: BlockSpec, pointerRoot: Offset, grab: Offset) {
-        cancelFieldEditor()
+        dismissFieldEditor()
         drag = DragState(
             blocks = listOf(spec.instantiate()),
             pointer = pointerRoot,
@@ -273,7 +273,7 @@ class EditorState(
         val target = if (overDelete) {
             null
         } else {
-            layout().dropTargets().nearestTo(anchor, metrics.snapRadius, current.blocks)
+            DragResolver.targetFor(layout(), current.blocks, anchor, metrics.snapRadius)
         }
         drag = current.copy(target = target, overDeleteZone = overDelete)
     }
@@ -295,35 +295,14 @@ class EditorState(
             return
         }
         pushUndoFor(current)
-        val target = current.target
-        val anchor = draggedTopLeftInWorkspace(current)
-        workspace = when (target) {
-            is DropTarget.Sequence -> if (target.ownerBlockId == null) {
-                Edits.insertIntoScript(workspace, target.scriptId, target.index, current.blocks)
-            } else {
-                Edits.insertIntoBody(
-                    workspace,
-                    target.ownerBlockId,
-                    target.bodyName!!,
-                    target.index,
-                    current.blocks,
-                )
-            }
-
-            is DropTarget.Slot -> {
-                val child = current.blocks.first()
-                val displaced = workspace.findBlock(target.blockId)?.inputs?.get(target.slotName)
-                var next = Edits.setSlot(workspace, target.blockId, target.slotName, child)
-                if (displaced != null) {
-                    // Whatever was in the slot is not deleted: it lands beside the block.
-                    next = Edits.addScript(next, anchor.x.toDouble() + 24, anchor.y.toDouble() + 40, listOf(displaced))
-                }
-                next
-            }
-
-            null -> Edits.addScript(workspace, anchor.x.toDouble(), anchor.y.toDouble(), current.blocks)
-        }
-        selectedBlockId = current.blocks.first().id
+        val drop = DragResolver.drop(
+            workspace = workspace,
+            dragged = current.blocks,
+            target = current.target,
+            anchor = draggedTopLeftInWorkspace(current),
+        )
+        workspace = drop.workspace
+        selectedBlockId = drop.selectedId
     }
 
     private fun pushUndoFor(state: DragState) {
@@ -363,7 +342,7 @@ class EditorState(
         val point = toWorkspace(canvasLocal)
         val hit = layout().hitTest(point.x, point.y)
         if (hit == null) {
-            cancelFieldEditor()
+            dismissFieldEditor()
             selectedBlockId = null
             return
         }
@@ -383,13 +362,13 @@ class EditorState(
                 blockId = hit.block.id,
                 name = hit.item.part.name,
                 value = hit.item.value,
-                kind = FieldKind.TEXT,
+                kind = if (hit.item.part.type == SlotType.NUMBER) FieldKind.NUMBER else FieldKind.TEXT,
                 choices = emptyList(),
                 rect = hit.item.rect,
                 isSlotLiteral = true,
             )
 
-            is Hit.Body -> cancelFieldEditor()
+            is Hit.Body -> dismissFieldEditor()
         }
     }
 
@@ -443,6 +422,12 @@ class EditorState(
 
     fun cancelFieldEditor() {
         fieldEditor = null
+    }
+
+    /** Closing a text editor keeps what was typed; closing a menu without choosing changes nothing. */
+    fun dismissFieldEditor() {
+        val editor = fieldEditor ?: return
+        if (editor.choices.isEmpty()) commitFieldEditor() else cancelFieldEditor()
     }
 
     fun deleteSelected() {

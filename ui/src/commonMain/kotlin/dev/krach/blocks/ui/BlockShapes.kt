@@ -79,9 +79,13 @@ object BlockShapes {
         path.lineTo(left + bottomCorner, bottom)
         if (bottomCorner > 0f) path.quadraticTo(left, bottom, left, bottom - bottomCorner)
 
-        val topEdge = if (hat) top + metrics.hatExtra else top
-        path.lineTo(left, topEdge + topCorner)
-        if (topCorner > 0f && !hat) path.quadraticTo(left, top, left + topCorner, top)
+        if (hat) {
+            // The left edge runs straight back up to where the hat's curve started.
+            path.lineTo(left, top + metrics.hatExtra)
+        } else {
+            path.lineTo(left, top + topCorner)
+            if (topCorner > 0f) path.quadraticTo(left, top, left + topCorner, top)
+        }
         path.close()
         return path
     }

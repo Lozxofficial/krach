@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="dev.krach.blocks.GeneratedKotlinTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-08-29T17:02:27.858Z" hostname="vm" time="8.521">
+<testsuite name="dev.krach.blocks.GeneratedKotlinTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-08-29T17:06:41.089Z" hostname="vm" time="8.346">
   <properties/>
-  <testcase name="everySampleGeneratesKotlinThatCompiles[desktop]" classname="dev.krach.blocks.GeneratedKotlinTest" time="6.426"/>
-  <testcase name="generatedProgramsBehaveLikeTheInterpreter[desktop]" classname="dev.krach.blocks.GeneratedKotlinTest" time="2.095"/>
+  <testcase name="everySampleGeneratesKotlinThatCompiles[desktop]" classname="dev.krach.blocks.GeneratedKotlinTest" time="6.086"/>
+  <testcase name="generatedProgramsBehaveLikeTheInterpreter[desktop]" classname="dev.krach.blocks.GeneratedKotlinTest" time="2.26"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

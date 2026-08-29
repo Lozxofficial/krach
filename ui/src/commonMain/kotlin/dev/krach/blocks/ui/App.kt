@@ -86,7 +86,9 @@ fun KrachApp(
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 1000.dp
-            val paletteWidth = if (maxWidth < 600.dp) 150.dp else 210.dp
+            val paletteWidth = if (maxWidth < 600.dp) 158.dp else 210.dp
+            // On a phone the palette eats most of the canvas, so it can be folded away.
+            var showPalette by remember { mutableStateOf(true) }
 
             Surface(color = MaterialTheme.colorScheme.background) {
                 Box(Modifier.fillMaxSize()) {
@@ -95,16 +97,20 @@ fun KrachApp(
                             state = state,
                             hooks = hooks,
                             dark = dark,
+                            paletteShown = showPalette,
+                            onTogglePalette = { showPalette = !showPalette },
                             onToggleTheme = { darkMode = !dark },
                         )
                         HorizontalDivider()
 
                         Row(Modifier.weight(1f).fillMaxWidth()) {
-                            Palette(
-                                state = state,
-                                measurer = measurer,
-                                modifier = Modifier.width(paletteWidth).fillMaxHeight(),
-                            )
+                            if (showPalette) {
+                                Palette(
+                                    state = state,
+                                    measurer = measurer,
+                                    modifier = Modifier.width(paletteWidth).fillMaxHeight(),
+                                )
+                            }
                             EditorCanvas(
                                 state = state,
                                 measurer = measurer,
@@ -147,6 +153,8 @@ private fun TopBar(
     state: EditorState,
     hooks: PlatformHooks?,
     dark: Boolean,
+    paletteShown: Boolean,
+    onTogglePalette: () -> Unit,
     onToggleTheme: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -193,6 +201,9 @@ private fun TopBar(
             Text("${(state.zoom * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
             OutlinedButton(onClick = { state.setZoom(state.zoom + 0.15f) }) { Text("+") }
             OutlinedButton(onClick = { state.resetView() }) { Text("Recentre") }
+            OutlinedButton(onClick = onTogglePalette) {
+                Text(if (paletteShown) "Hide blocks" else "Show blocks")
+            }
 
             if (state.selectedBlockId != null) {
                 OutlinedButton(onClick = { state.duplicateSelected() }) { Text("Duplicate") }
