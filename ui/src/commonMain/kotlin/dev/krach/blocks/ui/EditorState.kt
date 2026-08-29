@@ -206,8 +206,9 @@ class EditorState(
         cancelFieldEditor()
     }
 
-    fun setZoom(value: Float) {
-        zoom = value.coerceIn(0.4f, 2.5f)
+    /** Named `zoomTo` rather than `setZoom`: the latter clashes with the `zoom` property's setter. */
+    fun zoomTo(value: Float) {
+        zoom = value.coerceIn(MIN_ZOOM, MAX_ZOOM)
     }
 
     fun panBy(delta: Offset) {
@@ -615,6 +616,9 @@ class EditorState(
     }
 
     companion object {
+        const val MIN_ZOOM = 0.4f
+        const val MAX_ZOOM = 2.5f
+
         private const val MAX_CONSOLE_LINES = 2000
 
         fun samples(): List<Workspace> = Samples.all()

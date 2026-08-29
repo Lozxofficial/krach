@@ -197,9 +197,9 @@ private fun TopBar(
                 }
             }
 
-            OutlinedButton(onClick = { state.setZoom(state.zoom - 0.15f) }) { Text("−") }
+            OutlinedButton(onClick = { state.zoomTo(state.zoom - 0.15f) }) { Text("−") }
             Text("${(state.zoom * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
-            OutlinedButton(onClick = { state.setZoom(state.zoom + 0.15f) }) { Text("+") }
+            OutlinedButton(onClick = { state.zoomTo(state.zoom + 0.15f) }) { Text("+") }
             OutlinedButton(onClick = { state.resetView() }) { Text("Recentre") }
             OutlinedButton(onClick = onTogglePalette) {
                 Text(if (paletteShown) "Hide blocks" else "Show blocks")

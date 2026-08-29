@@ -30,7 +30,7 @@ fun main() {
 
 ## What is in the box
 
-- **48 blocks** across nine categories: events, control flow, output, logic, maths, text, variables,
+- **55 blocks** across nine categories: events, control flow, output, logic, maths, text, variables,
   lists and your own functions. [docs/BLOCKS.md](docs/BLOCKS.md) lists every one.
 - **A real editor.** Drag blocks from the palette or around the canvas, with snapping, drop
   indicators, nested C-blocks, expression slots that only accept expressions, and condition slots
