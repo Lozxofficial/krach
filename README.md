@@ -30,8 +30,9 @@ fun main() {
 
 ## What is in the box
 
-- **55 blocks** across nine categories: events, control flow, output, logic, maths, text, variables,
-  lists and your own functions. [docs/BLOCKS.md](docs/BLOCKS.md) lists every one.
+- **66 blocks** across eleven categories: events, control flow, output, logic, maths, text,
+  variables, lists, your own functions, and the web - both calling it and serving it.
+  [docs/BLOCKS.md](docs/BLOCKS.md) lists every one.
 - **A real editor.** Drag blocks from the palette or around the canvas, with snapping, drop
   indicators, nested C-blocks, expression slots that only accept expressions, and condition slots
   shaped so you can see what fits. Drag a block back to the palette to delete it.
@@ -39,8 +40,11 @@ fun main() {
   a console, asks the user questions, and can be slowed down so you can watch it think.
 - **A Kotlin code generator** that infers real types where it can (`var score: Double`, not
   `var score: Any?`) and emits `for (i in 1..20)` rather than a hand-rolled counter.
-- **Five example programs** to open from the menu: Hello blocks, FizzBuzz, Shopping list, Guess the
-  number, and Functions.
+- **The web, both ways.** Blocks fetch pages and JSON APIs, and blocks *serve* HTTP: drop routes
+  into a "web server on port" block and your program answers a browser. Both run on
+  [Ktor](https://ktor.io), and the generated Kotlin is real Ktor client and `embeddedServer` code.
+- **Seven example programs** to open from the menu: Hello blocks, FizzBuzz, Shopping list, Guess the
+  number, Functions, Web request, and Web server.
 
 ## Running it
 
@@ -118,7 +122,9 @@ exercised without Compose.
 ./gradlew build                # everything, including the Compose modules
 ```
 
-55 tests cover the interpreter, the editing operations, the layout engine and the save format. The
+83 tests cover the interpreter, the editing operations, the layout engine, the web blocks and the
+save format. `KtorWebAccessTest` is the honest one for networking: it starts a server *from blocks*
+on a real port and fetches it *with blocks*, so nothing about the HTTP path is faked. The other
 interesting one is `GeneratedKotlinTest`: it takes each sample program, generates Kotlin from it,
 **compiles that Kotlin with the actual Kotlin compiler**, runs the result in a fresh JVM, and checks
 the output matches what the in-app interpreter produced, line for line. A code generator that is only
@@ -127,6 +133,27 @@ checked against string assertions is a code generator that quietly emits nonsens
 `./gradlew :core:desktopTest` also writes the generated Kotlin for every sample into
 `core/build/generated-samples/`, if you want to read it.
 
+## The web blocks
+
+```
+when program starts
+  web server on port (8080)
+    on GET (/greet)
+      respond with  join("Hello, ", join(query("name"), "!"))
+```
+
+Run that, open `http://localhost:8080/greet?name=Ada`, and your blocks answer the browser. The
+Kotlin pane shows the `embeddedServer(ServerCIO, port = 8080) { routing { get("/greet") { ... } } }`
+it means.
+
+Routes run one at a time, on the same coroutine as the rest of the program, so they share its
+variables and a learner never meets a race condition. A route that fails returns 500 and the server
+keeps going; `stop program` inside a route shuts the server down.
+
+`:core` has no HTTP dependency at all - the interpreter talks to a `WebAccess` interface, which is
+why the web blocks can be tested against a fake with no network in sight. `KtorWebAccess`, in the
+JVM source set, is the real thing.
+
 ## Notes
 
 - Programs run on the UI thread but yield constantly, so the editor stays responsive and **Stop**
@@ -134,5 +161,7 @@ checked against string assertions is a code generator that quietly emits nonsens
 - Lists are 1-based, like Scratch, because the audience for a block editor is not usually thinking
   about zero-based indexing yet. The generated Kotlin does the conversion.
 - Numbers are `Double` throughout, and print as `4` rather than `4.0`.
+- The Android app declares `INTERNET`; a web server started on a phone is reachable from other
+  devices on the same network, which is worth knowing before demonstrating it on café wifi.
 - No licence has been chosen for this project yet. Add a `LICENSE` file before publishing it
   anywhere; `packaging/arch/PKGBUILD` says `custom` until then.

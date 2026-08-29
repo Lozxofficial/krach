@@ -70,7 +70,7 @@ class GeneratedKotlinTest {
             K2JVMCompiler().exec(
                 stream,
                 "-d", classesDir.absolutePath,
-                "-classpath", stdlibPath(),
+                "-classpath", compileClasspath(),
                 "-nowarn",
                 "-Xsuppress-version-warnings",
                 sourceFile.absolutePath,
@@ -94,7 +94,7 @@ class GeneratedKotlinTest {
         val builder = ProcessBuilder(
             javaBinary,
             "-cp",
-            listOf(lastClassesDir!!.absolutePath, stdlibPath()).joinToString(File.pathSeparator),
+            listOf(lastClassesDir!!.absolutePath, compileClasspath()).joinToString(File.pathSeparator),
             "ProgramKt",
         )
         // Some environments make the JVM print a banner on stderr; keep it out of the program output.
@@ -127,8 +127,29 @@ class GeneratedKotlinTest {
             file
         }
 
-    private fun stdlibPath(): String =
+    /**
+     * The libraries generated programs are allowed to use: the standard library, plus Ktor and its
+     * companions for the web blocks. The Kotlin compiler's own jar is deliberately left out, so a
+     * generated file cannot accidentally lean on something only the test has.
+     */
+    private fun compileClasspath(): String =
         System.getProperty("java.class.path")
             .split(File.pathSeparator)
-            .first { it.substringAfterLast(File.separatorChar).startsWith("kotlin-stdlib") }
+            .filter { entry ->
+                val name = entry.substringAfterLast(File.separatorChar)
+                ALLOWED_LIBRARIES.any { name.startsWith(it) }
+            }
+            .joinToString(File.pathSeparator)
+
+    private companion object {
+        val ALLOWED_LIBRARIES = listOf(
+            "kotlin-stdlib",
+            "kotlinx-coroutines",
+            "kotlinx-serialization",
+            "kotlinx-io",
+            "ktor-",
+            "annotations-",
+            "slf4j",
+        )
+    }
 }

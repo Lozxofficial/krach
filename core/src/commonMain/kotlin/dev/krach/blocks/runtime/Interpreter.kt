@@ -9,8 +9,24 @@ import dev.krach.blocks.model.Part
 import dev.krach.blocks.model.Script
 import dev.krach.blocks.model.Slots
 import dev.krach.blocks.model.Workspace
+import dev.krach.blocks.net.NoWebAccess
+import dev.krach.blocks.net.WebAccess
+import dev.krach.blocks.net.WebReply
+import dev.krach.blocks.net.WebRequest
+import dev.krach.blocks.net.WebResponse
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.yield
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -108,6 +124,7 @@ class Interpreter(
     private val io: RuntimeIo,
     private val options: RunOptions = RunOptions(),
     private val random: Random = Random.Default,
+    private val web: WebAccess = NoWebAccess,
 ) {
     private val globals = LinkedHashMap<String, KValue>()
     private val lists = LinkedHashMap<String, MutableList<KValue>>()
@@ -115,6 +132,13 @@ class Interpreter(
     private val functions = LinkedHashMap<String, Script>()
     private var answer: KValue = KValue.EMPTY
     private var steps = 0L
+
+    /** Set only while a server route is running, so the request blocks have something to read. */
+    private var currentRequest: WebRequest? = null
+    private var currentReply: WebReply? = null
+
+    /** Routes run one at a time: block programs have no idea what a race condition is. */
+    private val requestLock = Mutex()
 
     /** Variable values after the run, handy for tests and for a future watch pane. */
     val variables: Map<String, KValue> get() = globals
@@ -268,6 +292,26 @@ class Interpreter(
 
             BlockTypes.CALL -> callFunction(block)
 
+            BlockTypes.SERVER_START -> runServer(block)
+
+            BlockTypes.SERVER_ROUTE -> throw BlockError(
+                block.id,
+                "A route block only works inside a \"web server on port\" block",
+            )
+
+            BlockTypes.SERVER_RESPOND -> {
+                requireRequest(block)
+                currentReply = WebReply(status = 200, body = input(block, Slots.TEXT).asText())
+            }
+
+            BlockTypes.SERVER_RESPOND_STATUS -> {
+                requireRequest(block)
+                currentReply = WebReply(
+                    status = input(block, Slots.STATUS).asNumber().toInt(),
+                    body = input(block, Slots.TEXT).asText(),
+                )
+            }
+
             else -> throw BlockError(block.id, "\"${block.type}\" is not a block that can be run")
         }
     }
@@ -391,6 +435,34 @@ class Interpreter(
 
             BlockTypes.CALL_VALUE -> callFunction(block)
 
+            BlockTypes.WEB_GET ->
+                KValue.Text(fetch(block, "GET", input(block, Slots.URL).asText(), null).body)
+
+            BlockTypes.WEB_POST -> KValue.Text(
+                fetch(
+                    block = block,
+                    method = "POST",
+                    url = input(block, Slots.URL).asText(),
+                    body = input(block, Slots.BODY).asText(),
+                ).body,
+            )
+
+            BlockTypes.WEB_STATUS ->
+                KValue.Num(fetch(block, "GET", input(block, Slots.URL).asText(), null).status.toDouble())
+
+            BlockTypes.JSON_FIELD -> jsonField(
+                text = input(block, Slots.TEXT).asText(),
+                path = input(block, Slots.PATH).asText(),
+            )
+
+            BlockTypes.REQUEST_PATH -> KValue.Text(currentRequest?.path.orEmpty())
+
+            BlockTypes.REQUEST_QUERY -> KValue.Text(
+                currentRequest?.query?.get(input(block, Slots.NAME).asText()).orEmpty(),
+            )
+
+            BlockTypes.REQUEST_BODY -> KValue.Text(currentRequest?.body.orEmpty())
+
             else -> throw BlockError(block.id, "\"${block.type}\" is not a block that produces a value")
         }
     }
@@ -414,6 +486,148 @@ class Interpreter(
         } finally {
             frames.removeLast()
         }
+    }
+
+    // ------------------------------------------------------------------------- web
+
+    private class Route(val method: String, val path: String, val body: List<Block>)
+
+    /**
+     * Starts a server and stays there until the program is stopped.
+     *
+     * Routes are gathered once, up front, so a request never has to re-evaluate the path slot, and
+     * every request runs under [requestLock] - one at a time, sharing the program's variables the
+     * way the rest of the language does.
+     */
+    private suspend fun runServer(block: Block) {
+        val port = input(block, Slots.PORT).asNumber().toInt()
+        val routes = block.body(Bodies.ROUTES)
+            .filter { it.type == BlockTypes.SERVER_ROUTE }
+            .map { route ->
+                Route(
+                    method = route.field(Fields.METHOD, "GET").uppercase(),
+                    path = normalisePath(input(route, Slots.PATH).asText()),
+                    body = route.body(Bodies.DO),
+                )
+            }
+        if (routes.isEmpty()) {
+            throw BlockError(block.id, "This web server has no routes. Put an \"on GET\" block inside it.")
+        }
+
+        val stopped = CompletableDeferred<Unit>()
+        io.writeLine("Web server listening on http://localhost:$port - press Stop to end it.")
+        routes.forEach { io.writeLine("  ${it.method} ${it.path}") }
+
+        try {
+            coroutineScope {
+                val serving = launch {
+                    web.serve(port) { request -> handleRequest(routes, request, stopped) }
+                    // Serving returned by itself; do not leave the program waiting on a dead server.
+                    stopped.complete(Unit)
+                }
+                stopped.await()
+                serving.cancel()
+            }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (unsupported: UnsupportedOperationException) {
+            throw BlockError(block.id, unsupported.message ?: NoWebAccess.MESSAGE)
+        } catch (failure: Exception) {
+            throw BlockError(
+                block.id,
+                "Could not start a web server on port $port: ${failure.message ?: "it may already be in use"}",
+            )
+        }
+        io.writeLine("Web server stopped.")
+    }
+
+    private suspend fun handleRequest(
+        routes: List<Route>,
+        request: WebRequest,
+        stopped: CompletableDeferred<Unit>,
+    ): WebReply = requestLock.withLock {
+        val path = normalisePath(request.path)
+        val route = routes.firstOrNull { it.method == request.method.uppercase() && it.path == path }
+            ?: return@withLock WebReply(404, "No route for ${request.method} $path")
+
+        val previousRequest = currentRequest
+        val previousReply = currentReply
+        currentRequest = request
+        currentReply = null
+        try {
+            execSequence(route.body)
+            currentReply ?: WebReply(200, "")
+        } catch (_: StopSignal) {
+            stopped.complete(Unit)
+            currentReply ?: WebReply(200, "Stopping.")
+        } catch (_: ReturnSignal) {
+            currentReply ?: WebReply(200, "")
+        } catch (_: BreakSignal) {
+            currentReply ?: WebReply(200, "")
+        } catch (_: ContinueSignal) {
+            currentReply ?: WebReply(200, "")
+        } catch (error: BlockError) {
+            io.writeLine("Something went wrong handling $path: ${error.message}")
+            WebReply(500, error.message)
+        } finally {
+            currentRequest = previousRequest
+            currentReply = previousReply
+        }
+    }
+
+    private fun requireRequest(block: Block) {
+        if (currentRequest == null) {
+            throw BlockError(block.id, "A respond block only works inside a route")
+        }
+    }
+
+    private suspend fun fetch(block: Block, method: String, url: String, body: String?): WebResponse =
+        try {
+            web.request(method, url, body)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (unsupported: UnsupportedOperationException) {
+            throw BlockError(block.id, unsupported.message ?: NoWebAccess.MESSAGE)
+        } catch (failure: Exception) {
+            throw BlockError(block.id, "Could not reach \"$url\": ${failure.message ?: "no reply"}")
+        }
+
+    /** Digs a value out of JSON with a dotted path, giving empty text when it is not there. */
+    private fun jsonField(text: String, path: String): KValue {
+        val root = try {
+            Json.parseToJsonElement(text)
+        } catch (_: Exception) {
+            return KValue.EMPTY
+        }
+        var node: JsonElement = root
+        for (segment in path.split('.').filter { it.isNotEmpty() }) {
+            val next = when (node) {
+                is JsonObject -> (node as JsonObject)[segment]
+                is JsonArray -> segment.toIntOrNull()?.let { (node as JsonArray).getOrNull(it) }
+                else -> null
+            } ?: return KValue.EMPTY
+            node = next
+        }
+        return jsonValue(node)
+    }
+
+    private fun jsonValue(element: JsonElement): KValue = when (element) {
+        is JsonPrimitive -> when {
+            element.isString -> KValue.Text(element.content)
+            element.content == "true" -> KValue.Bool(true)
+            element.content == "false" -> KValue.Bool(false)
+            element.content == "null" -> KValue.EMPTY
+            else -> element.content.toDoubleOrNull()?.let { KValue.Num(it) } ?: KValue.Text(element.content)
+        }
+
+        is JsonArray -> KValue.KList(element.map { jsonValue(it) }.toMutableList())
+        else -> KValue.Text(element.toString())
+    }
+
+    private fun normalisePath(raw: String): String {
+        val trimmed = raw.trim().substringBefore('?')
+        val withSlash = if (trimmed.startsWith("/")) trimmed else "/$trimmed"
+        return if (withSlash.length > 1) withSlash.trimEnd('/') else withSlash
     }
 
     // --------------------------------------------------------------------- helpers

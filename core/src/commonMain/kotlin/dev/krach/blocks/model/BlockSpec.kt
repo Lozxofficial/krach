@@ -11,6 +11,8 @@ enum class Category(val title: String, val colorArgb: Long) {
     VARIABLES("Variables", 0xFFFF8C1A),
     LISTS("Lists", 0xFFE0561A),
     FUNCTIONS("Functions", 0xFFCF63CF),
+    WEB("Web", 0xFF16A3A3),
+    SERVER("Server", 0xFF6C7AE0),
 }
 
 /** How a block is drawn, and therefore where it is allowed to be dropped. */
@@ -122,6 +124,7 @@ object Fields {
     const val FUNC = "func"
     const val VALUE = "value"
     const val CHOICE = "choice"
+    const val METHOD = "method"
 }
 
 /** Slot names. */
@@ -140,6 +143,12 @@ object Slots {
     const val SECONDS = "seconds"
     const val MESSAGE = "message"
     const val PROMPT = "prompt"
+    const val URL = "url"
+    const val PORT = "port"
+    const val PATH = "path"
+    const val NAME = "name"
+    const val STATUS = "status"
+    const val BODY = "body"
 }
 
 /** Body (mouth) names. */
@@ -147,4 +156,5 @@ object Bodies {
     const val DO = "do"
     const val THEN = "then"
     const val ELSE = "else"
+    const val ROUTES = "routes"
 }

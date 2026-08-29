@@ -25,6 +25,8 @@ import dev.krach.blocks.model.FieldKind
 import dev.krach.blocks.model.Part
 import dev.krach.blocks.model.SlotType
 import dev.krach.blocks.model.Workspace
+import dev.krach.blocks.net.NoWebAccess
+import dev.krach.blocks.net.WebAccess
 import dev.krach.blocks.project.ProjectSerialization
 import dev.krach.blocks.project.ProjectStore
 import dev.krach.blocks.project.Samples
@@ -81,6 +83,7 @@ class EditorState(
     initial: Workspace,
     val store: ProjectStore,
     private val scope: CoroutineScope,
+    private val web: WebAccess = NoWebAccess,
 ) {
     var workspace by mutableStateOf(initial)
         private set
@@ -498,6 +501,7 @@ class EditorState(
                 workspace = workspace,
                 io = io,
                 options = RunOptions(stepDelayMs = stepDelayMs, reportHighlights = showHighlights),
+                web = web,
             ).run()
             io.flush()
             running = false

@@ -5,12 +5,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import dev.krach.blocks.net.KtorWebAccess
 import dev.krach.blocks.project.FileProjectStore
 import dev.krach.blocks.ui.KrachApp
 import java.io.File
 
 fun main() = application {
     val store = FileProjectStore(desktopProjectDirectory())
+    val web = KtorWebAccess()
     val windowState = rememberWindowState(size = DpSize(1360.dp, 900.dp))
 
     Window(
@@ -18,7 +20,7 @@ fun main() = application {
         title = "Krach Blocks",
         state = windowState,
     ) {
-        KrachApp(store = store, hooks = SwingFileHooks())
+        KrachApp(store = store, hooks = SwingFileHooks(), webAccess = web)
     }
 }
 

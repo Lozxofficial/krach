@@ -74,6 +74,21 @@ object BlockTypes {
     const val CALL = "call"
     const val CALL_VALUE = "call_value"
     const val RETURN = "return"
+
+    // Web (client)
+    const val WEB_GET = "web_get"
+    const val WEB_POST = "web_post"
+    const val WEB_STATUS = "web_status"
+    const val JSON_FIELD = "json_field"
+
+    // Web (server)
+    const val SERVER_START = "server_start"
+    const val SERVER_ROUTE = "server_route"
+    const val SERVER_RESPOND = "server_respond"
+    const val SERVER_RESPOND_STATUS = "server_respond_status"
+    const val REQUEST_PATH = "request_path"
+    const val REQUEST_QUERY = "request_query"
+    const val REQUEST_BODY = "request_body"
 }
 
 object Catalog {
@@ -84,6 +99,8 @@ object Catalog {
         listOf("abs", "sqrt", "round", "floor", "ceil", "sign", "sin", "cos", "tan", "ln", "log10", "exp")
 
     val TEXT_CASES = listOf("UPPERCASE", "lowercase", "Capitalized", "trimmed")
+
+    val HTTP_METHODS = listOf("GET", "POST")
 
     val specs: List<BlockSpec> = buildList {
         // ---------------------------------------------------------------- events
@@ -571,6 +588,119 @@ object Catalog {
             BlockSpec(
                 BlockTypes.RETURN, Category.FUNCTIONS, Shape.CAP,
                 listOf(Part.Label("return"), Part.Slot(Slots.VALUE, SlotType.ANY, "0")),
+            ),
+        )
+
+        // ------------------------------------------------------------ web (client)
+        add(
+            BlockSpec(
+                BlockTypes.WEB_GET, Category.WEB, Shape.VALUE,
+                listOf(
+                    Part.Label("get text from"),
+                    Part.Slot(Slots.URL, SlotType.TEXT, "https://example.com"),
+                ),
+                help = "Fetches a page or an API and gives back whatever it said.",
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.WEB_POST, Category.WEB, Shape.VALUE,
+                listOf(
+                    Part.Label("post"),
+                    Part.Slot(Slots.BODY, SlotType.TEXT, "hello"),
+                    Part.Label("to"),
+                    Part.Slot(Slots.URL, SlotType.TEXT, "https://example.com"),
+                ),
+                help = "Sends some text to a web address and gives back the reply.",
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.WEB_STATUS, Category.WEB, Shape.VALUE,
+                listOf(
+                    Part.Label("status code from"),
+                    Part.Slot(Slots.URL, SlotType.TEXT, "https://example.com"),
+                ),
+                help = "200 means it worked, 404 means it was not there.",
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.JSON_FIELD, Category.WEB, Shape.VALUE,
+                listOf(
+                    Part.Label("field"),
+                    Part.Slot(Slots.PATH, SlotType.TEXT, "name"),
+                    Part.Label("of JSON"),
+                    Part.Slot(Slots.TEXT, SlotType.TEXT, "{}"),
+                ),
+                help = "Digs a value out of JSON text. Use dots for nesting and numbers for " +
+                    "list positions, like \"results.0.name\".",
+            ),
+        )
+
+        // ------------------------------------------------------------ web (server)
+        add(
+            BlockSpec(
+                BlockTypes.SERVER_START, Category.SERVER, Shape.STACK,
+                listOf(
+                    Part.Label("web server on port"),
+                    Part.Slot(Slots.PORT, SlotType.NUMBER, "8080"),
+                    Part.Body(Bodies.ROUTES),
+                ),
+                help = "Starts a web server and keeps it running until you press Stop. Put " +
+                    "route blocks inside.",
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.SERVER_ROUTE, Category.SERVER, Shape.STACK,
+                listOf(
+                    Part.Label("on"),
+                    Part.Field(Fields.METHOD, FieldKind.CHOICE, "GET", HTTP_METHODS),
+                    Part.Slot(Slots.PATH, SlotType.TEXT, "/hello"),
+                    Part.Body(Bodies.DO),
+                ),
+                help = "Runs the blocks inside whenever someone visits this address.",
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.SERVER_RESPOND, Category.SERVER, Shape.STACK,
+                listOf(Part.Label("respond with"), Part.Slot(Slots.TEXT, SlotType.ANY, "Hello!")),
+                help = "What the visitor sees.",
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.SERVER_RESPOND_STATUS, Category.SERVER, Shape.STACK,
+                listOf(
+                    Part.Label("respond"),
+                    Part.Slot(Slots.STATUS, SlotType.NUMBER, "404"),
+                    Part.Label("with"),
+                    Part.Slot(Slots.TEXT, SlotType.ANY, "Not found"),
+                ),
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.REQUEST_PATH, Category.SERVER, Shape.VALUE,
+                listOf(Part.Label("request path")),
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.REQUEST_QUERY, Category.SERVER, Shape.VALUE,
+                listOf(
+                    Part.Label("query"),
+                    Part.Slot(Slots.NAME, SlotType.TEXT, "name"),
+                ),
+                help = "For /hello?name=Ada, query \"name\" is \"Ada\".",
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.REQUEST_BODY, Category.SERVER, Shape.VALUE,
+                listOf(Part.Label("request body")),
             ),
         )
     }
