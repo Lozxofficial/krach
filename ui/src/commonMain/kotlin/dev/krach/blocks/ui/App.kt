@@ -5,15 +5,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -148,6 +149,7 @@ fun KrachApp(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TopBar(
     state: EditorState,
@@ -164,13 +166,14 @@ private fun TopBar(
     var saveDialog by remember { mutableStateOf(false) }
 
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-        Row(
+        // Wraps onto a second line rather than scrolling: on desktop a scrolling toolbar can put
+        // Menu - and with it Save, Open and the examples - somewhere the user cannot reach.
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (state.running) {
                 Button(onClick = { state.stop() }) { Text("Stop") }
@@ -198,7 +201,11 @@ private fun TopBar(
             }
 
             OutlinedButton(onClick = { state.zoomTo(state.zoom - 0.15f) }) { Text("−") }
-            Text("${(state.zoom * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
+            Text(
+                text = "${(state.zoom * 100).toInt()}%",
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.height(40.dp).wrapContentHeight(Alignment.CenterVertically),
+            )
             OutlinedButton(onClick = { state.zoomTo(state.zoom + 0.15f) }) { Text("+") }
             OutlinedButton(onClick = { state.resetView() }) { Text("Recentre") }
             OutlinedButton(onClick = onTogglePalette) {

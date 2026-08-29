@@ -3,10 +3,11 @@ package dev.krach.blocks.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -52,6 +52,7 @@ import dev.krach.blocks.model.Category
  * Blocks can be dragged straight onto the canvas, or tapped to drop one in the middle of the view -
  * dragging is nicer with a mouse, tapping is far nicer on a phone.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Palette(
     state: EditorState,
@@ -79,12 +80,14 @@ fun Palette(
         tonalElevation = 1.dp,
     ) {
         Column(Modifier.fillMaxSize()) {
-            Row(
+            // The chips wrap onto as many lines as they need. A single scrolling row hid the
+            // later categories on desktop, where there is no swipe and no scrollbar to find.
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Category.entries.forEach { entry ->
                     CategoryChip(
