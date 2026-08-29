@@ -1,0 +1,24 @@
+// Android configuration for :core, kept in a Groovy script that is only applied when an Android SDK
+// is present. Groovy is dynamically typed, so nothing here has to resolve on a desktop-only machine
+// where the Android Gradle Plugin is not on the classpath at all.
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'dev.krach.blocks.core'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 24
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'src/androidMain/AndroidManifest.xml'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

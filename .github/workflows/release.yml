@@ -1,0 +1,75 @@
+name: installers
+
+# Builds the native installers. Each one has to be produced on the platform it targets, because
+# jpackage bundles that platform's Java runtime.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            task: packageReleaseDeb
+            artifact: krach-blocks-linux-deb
+            path: desktopApp/build/compose/binaries/main-release/deb/*.deb
+          - os: windows-latest
+            task: packageReleaseMsi
+            artifact: krach-blocks-windows-msi
+            path: desktopApp/build/compose/binaries/main-release/msi/*.msi
+          - os: macos-latest
+            task: packageReleaseDmg
+            artifact: krach-blocks-macos-dmg
+            path: desktopApp/build/compose/binaries/main-release/dmg/*.dmg
+
+    name: ${{ matrix.artifact }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the installer
+        run: ./gradlew :desktopApp:${{ matrix.task }} --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error
+
+  archlinux:
+    name: krach-blocks-arch-package
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install the toolchain
+        run: pacman -Syu --noconfirm git jdk21-openjdk
+
+      - uses: actions/checkout@v4
+
+      - name: Build the package
+        # makepkg refuses to run as root, so build as a normal user.
+        run: |
+          useradd -m builder
+          cp -r . /home/builder/krach
+          chown -R builder /home/builder/krach
+          su builder -c "cd /home/builder/krach/packaging/arch && makepkg -f --nodeps --skipinteg"
+          mkdir -p out && cp /home/builder/krach/packaging/arch/*.pkg.tar.* out/ || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: krach-blocks-arch-package
+          path: out/*
+          if-no-files-found: error
