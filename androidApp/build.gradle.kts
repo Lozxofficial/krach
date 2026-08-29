@@ -24,12 +24,6 @@ extensions.configure<ApplicationExtension>("android") {
         versionName = "1.0.0"
     }
 
-    sourceSets.getByName("main") {
-        manifest.srcFile("src/main/AndroidManifest.xml")
-        kotlin.srcDirs("src/main/kotlin")
-        res.srcDirs("src/main/res")
-    }
-
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
@@ -53,13 +47,11 @@ extensions.configure<KotlinAndroidProjectExtension>("kotlin") {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
-val compose = extensions.getByType<org.jetbrains.compose.ComposeExtension>().dependencies
-
 dependencies {
     add("implementation", project(":ui"))
     add("implementation", libs.androidx.activity.compose)
     add("implementation", libs.androidx.core.ktx)
     add("implementation", libs.androidx.lifecycle.runtime.ktx)
-    add("implementation", compose.material3)
-    add("implementation", compose.ui)
+    add("implementation", libs.compose.material3)
+    add("implementation", libs.compose.ui)
 }
