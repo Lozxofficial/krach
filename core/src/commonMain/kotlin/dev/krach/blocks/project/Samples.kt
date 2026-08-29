@@ -18,6 +18,8 @@ object Samples {
         shoppingList(),
         guessTheNumber(),
         functions(),
+        webRequest(),
+        webServer(),
     )
 
     fun named(name: String): Workspace? = all().firstOrNull { it.name == name }
@@ -210,6 +212,84 @@ object Samples {
                             ),
                         ),
                     ),
+            ),
+        ),
+    )
+
+    fun webRequest(): Workspace = Workspace(
+        name = "Web request",
+        variables = listOf("reply"),
+        lists = listOf("items"),
+        scripts = listOf(
+            script(
+                40.0, 40.0,
+                b(BlockTypes.ON_START),
+                b(BlockTypes.PRINTLN).lit(Slots.MESSAGE, "Asking GitHub about Kotlin..."),
+                b(BlockTypes.VAR_SET, Fields.VAR to "reply").slot(
+                    Slots.VALUE,
+                    b(BlockTypes.WEB_GET)
+                        .lit(Slots.URL, "https://api.github.com/repos/JetBrains/kotlin"),
+                ),
+                b(BlockTypes.PRINTLN).slot(
+                    Slots.MESSAGE,
+                    join(
+                        text("Kotlin has "),
+                        join(
+                            b(BlockTypes.JSON_FIELD)
+                                .lit(Slots.PATH, "stargazers_count")
+                                .slot(Slots.TEXT, variable("reply")),
+                            text(" stars on GitHub."),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    fun webServer(): Workspace = Workspace(
+        name = "Web server",
+        variables = listOf("visits"),
+        lists = listOf("items"),
+        scripts = listOf(
+            script(
+                40.0, 40.0,
+                b(BlockTypes.ON_START),
+                b(BlockTypes.VAR_SET, Fields.VAR to "visits").lit(Slots.VALUE, "0"),
+                b(BlockTypes.SERVER_START).lit(Slots.PORT, "8080").body(
+                    Bodies.ROUTES,
+                    b(BlockTypes.SERVER_ROUTE, Fields.METHOD to "GET")
+                        .lit(Slots.PATH, "/")
+                        .body(
+                            Bodies.DO,
+                            b(BlockTypes.SERVER_RESPOND)
+                                .lit(Slots.TEXT, "Hello! Try /greet?name=Ada or /count"),
+                        ),
+                    b(BlockTypes.SERVER_ROUTE, Fields.METHOD to "GET")
+                        .lit(Slots.PATH, "/greet")
+                        .body(
+                            Bodies.DO,
+                            b(BlockTypes.VAR_CHANGE, Fields.VAR to "visits").lit(Slots.VALUE, "1"),
+                            b(BlockTypes.SERVER_RESPOND).slot(
+                                Slots.TEXT,
+                                join(
+                                    text("Hello, "),
+                                    join(
+                                        b(BlockTypes.REQUEST_QUERY).lit(Slots.NAME, "name"),
+                                        text("!"),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    b(BlockTypes.SERVER_ROUTE, Fields.METHOD to "GET")
+                        .lit(Slots.PATH, "/count")
+                        .body(
+                            Bodies.DO,
+                            b(BlockTypes.SERVER_RESPOND).slot(
+                                Slots.TEXT,
+                                join(text("Greetings so far: "), variable("visits")),
+                            ),
+                        ),
+                ),
             ),
         ),
     )

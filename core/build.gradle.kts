@@ -40,7 +40,17 @@ kotlin {
         }
 
         // Shared by the desktop (JVM) and Android targets: both can use java.io / java.nio.
-        val jvmCommonMain by creating { dependsOn(commonMain) }
+        // Ktor lives here rather than in commonMain, so the model, the interpreter and the code
+        // generator keep no HTTP dependency at all and stay testable against a fake.
+        val jvmCommonMain by creating {
+            dependsOn(commonMain)
+            dependencies {
+                implementation(libs.ktor.client.core)
+                implementation(libs.ktor.client.cio)
+                implementation(libs.ktor.server.core)
+                implementation(libs.ktor.server.cio)
+            }
+        }
 
         val desktopMain by getting { dependsOn(jvmCommonMain) }
 

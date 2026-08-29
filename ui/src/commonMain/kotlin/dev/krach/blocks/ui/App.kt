@@ -39,6 +39,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import dev.krach.blocks.layout.LayoutMetrics
 import dev.krach.blocks.model.Workspace
+import dev.krach.blocks.net.NoWebAccess
+import dev.krach.blocks.net.WebAccess
 import dev.krach.blocks.project.ProjectSerialization
 import dev.krach.blocks.project.ProjectStore
 import dev.krach.blocks.project.Samples
@@ -61,6 +63,8 @@ fun KrachApp(
     hooks: PlatformHooks? = null,
     initialWorkspace: Workspace = Samples.default(),
     touchSized: Boolean = false,
+    /** What the web blocks talk through. Without one they fail with a friendly message. */
+    webAccess: WebAccess = NoWebAccess,
 ) {
     var darkMode by remember { mutableStateOf<Boolean?>(null) }
     val systemDark = isSystemInDarkTheme()
@@ -68,7 +72,7 @@ fun KrachApp(
 
     KrachTheme(darkTheme = dark) {
         val scope = rememberCoroutineScope()
-        val state = remember { EditorState(initialWorkspace, store, scope) }
+        val state = remember { EditorState(initialWorkspace, store, scope, webAccess) }
         val measurer = rememberTextMeasurer()
         val textMeasure = remember(measurer) { ComposeTextMeasure(measurer) }
         val density = androidx.compose.ui.platform.LocalDensity.current

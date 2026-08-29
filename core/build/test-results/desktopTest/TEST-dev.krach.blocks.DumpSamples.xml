@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="dev.krach.blocks.DumpSamples" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-08-29T17:18:57.916Z" hostname="vm" time="0.033">
+<testsuite name="dev.krach.blocks.DumpSamples" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-08-29T23:38:18.010Z" hostname="vm" time="0.033">
   <properties/>
   <testcase name="writeGeneratedSamples[desktop]" classname="dev.krach.blocks.DumpSamples" time="0.028"/>
-  <testcase name="writeBlockReference[desktop]" classname="dev.krach.blocks.DumpSamples" time="0.004"/>
+  <testcase name="writeBlockReference[desktop]" classname="dev.krach.blocks.DumpSamples" time="0.005"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

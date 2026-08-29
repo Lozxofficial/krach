@@ -112,6 +112,27 @@ Shapes:
 | `result of [greet]` | value | Runs one of your functions and uses whatever it returns. |
 | `return (0)` | cap |  |
 
+## Web
+
+| Block | Shape | Notes |
+| --- | --- | --- |
+| `get text from (https://example.com)` | value | Fetches a page or an API and gives back whatever it said. |
+| `post (hello) to (https://example.com)` | value | Sends some text to a web address and gives back the reply. |
+| `status code from (https://example.com)` | value | 200 means it worked, 404 means it was not there. |
+| `field (name) of JSON ({})` | value | Digs a value out of JSON text. Use dots for nesting and numbers for list positions, like "results.0.name". |
+
+## Server
+
+| Block | Shape | Notes |
+| --- | --- | --- |
+| `web server on port (8080) { routes }` | stack | Starts a web server and keeps it running until you press Stop. Put route blocks inside. |
+| `on [GET] (/hello) { do }` | stack | Runs the blocks inside whenever someone visits this address. |
+| `respond with (Hello!)` | stack | What the visitor sees. |
+| `respond (404) with (Not found)` | stack |  |
+| `request path` | value |  |
+| `query (name)` | value | For /hello?name=Ada, query "name" is "Ada". |
+| `request body` | value |  |
+
 ## How values behave
 
 - Numbers are doubles, and print without a trailing `.0`: `4`, not `4.0`.
