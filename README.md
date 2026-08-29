@@ -1,1 +1,138 @@
-# krach
+# Krach Blocks
+
+Block coding for Kotlin, on Android, Windows, macOS and Arch Linux.
+
+Snap blocks together to build a program, press **Run** to watch it work, and open the **Kotlin** pane
+to read the real Kotlin your blocks mean. The generated code is not a toy translation: it compiles
+with `kotlinc` and behaves exactly like the program you just ran.
+
+```
+when program starts
+  for count from 1 to 20
+    if (count mod 15) = 0  then  println "FizzBuzz"
+    else …
+```
+
+becomes
+
+```kotlin
+fun main() {
+    for (i0 in 1..20) {
+        count = i0.toDouble()
+        if ((count % 15.0) == 0.0) {
+            println("FizzBuzz")
+        } else {
+            …
+        }
+    }
+}
+```
+
+## What is in the box
+
+- **48 blocks** across nine categories: events, control flow, output, logic, maths, text, variables,
+  lists and your own functions. [docs/BLOCKS.md](docs/BLOCKS.md) lists every one.
+- **A real editor.** Drag blocks from the palette or around the canvas, with snapping, drop
+  indicators, nested C-blocks, expression slots that only accept expressions, and condition slots
+  shaped so you can see what fits. Drag a block back to the palette to delete it.
+- **An interpreter** that runs your program inside the app, highlights the block it is on, prints to
+  a console, asks the user questions, and can be slowed down so you can watch it think.
+- **A Kotlin code generator** that infers real types where it can (`var score: Double`, not
+  `var score: Any?`) and emits `for (i in 1..20)` rather than a hand-rolled counter.
+- **Five example programs** to open from the menu: Hello blocks, FizzBuzz, Shopping list, Guess the
+  number, and Functions.
+
+## Running it
+
+You need a JDK 17 or newer. Everything else Gradle fetches on the first build.
+
+```sh
+./gradlew :desktopApp:run
+```
+
+That works the same on Windows, macOS and Linux.
+
+### Installers
+
+| Platform | Command | Result |
+| --- | --- | --- |
+| Windows | `gradlew.bat :desktopApp:packageReleaseMsi` | `desktopApp/build/compose/binaries/main-release/msi/*.msi` |
+| macOS | `./gradlew :desktopApp:packageReleaseDmg` | `…/main-release/dmg/*.dmg` |
+| Debian, Ubuntu | `./gradlew :desktopApp:packageReleaseDeb` | `…/main-release/deb/*.deb` |
+| Arch, Manjaro, EndeavourOS | `cd packaging/arch && makepkg -si` | installs `krach-blocks` |
+| Any Linux | `./gradlew :desktopApp:createReleaseDistributable` | a self-contained folder under `…/main-release/app/` |
+
+Each installer must be built on the platform it targets, because it bundles that platform's Java
+runtime — the installed app does not need a JDK. The `installers` GitHub Actions workflow builds all
+four in one go; run it from the Actions tab or push a `v*` tag.
+
+Arch is covered by a [PKGBUILD](packaging/arch/PKGBUILD) rather than by jpackage, which has no idea
+about `pacman`. It installs an app image into `/opt/krach-blocks`, a launcher on `PATH`, and a
+desktop entry.
+
+### Android
+
+Point the build at an Android SDK, then:
+
+```sh
+./gradlew :androidApp:installDebug     # onto a connected device or emulator
+./gradlew :androidApp:assembleRelease  # an APK you can sideload
+```
+
+The SDK is found through `ANDROID_HOME`, `ANDROID_SDK_ROOT`, or `sdk.dir` in `local.properties`
+(Android Studio writes that for you). **Without an SDK the Android modules are left out of the build
+entirely**, so a desktop-only checkout still configures and builds cleanly — see
+`settings.gradle.kts`.
+
+`assembleRelease` signs with the debug key so the APK installs straight away. Swap in a real keystore
+in `androidApp/build.gradle.kts` before publishing anywhere.
+
+## How it is put together
+
+```
+core/       Kotlin only, no UI. The model, the layout engine, the interpreter,
+            the code generator and the save format. Where the tests live.
+ui/         Compose Multiplatform. Rendering, gestures, panels - and nothing else.
+desktopApp/ Desktop window, file dialogs, jpackage configuration.
+androidApp/ Activity and manifest.
+```
+
+The split is not decoration. Everything with an opinion lives in `core` and is tested headlessly;
+`ui` only draws what `core` computes, so drawing, hit-testing and snapping cannot disagree.
+
+Two ideas carry most of the weight:
+
+**Deterministic layout.** `BlockLayouter` turns the block tree into rectangles from the model alone,
+given text measurements. The renderer draws those rectangles, the pointer handler hit-tests them, and
+the snapping logic measures distances between them. One source of truth, and it can be tested with a
+fake that says every character is seven points wide.
+
+**Immutable edits.** A block tree is immutable; every drag, retype and delete goes through a pure
+function in `Edits`. Undo is a stack of previous workspaces, and the whole editing model can be
+exercised without Compose.
+
+## Tests
+
+```sh
+./gradlew :core:desktopTest    # engine tests, no display needed
+./gradlew build                # everything, including the Compose modules
+```
+
+55 tests cover the interpreter, the editing operations, the layout engine and the save format. The
+interesting one is `GeneratedKotlinTest`: it takes each sample program, generates Kotlin from it,
+**compiles that Kotlin with the actual Kotlin compiler**, runs the result in a fresh JVM, and checks
+the output matches what the in-app interpreter produced, line for line. A code generator that is only
+checked against string assertions is a code generator that quietly emits nonsense.
+
+`./gradlew :core:desktopTest` also writes the generated Kotlin for every sample into
+`core/build/generated-samples/`, if you want to read it.
+
+## Notes
+
+- Programs run on the UI thread but yield constantly, so the editor stays responsive and **Stop**
+  works immediately. A runaway loop is cut off after 20 million steps rather than freezing the app.
+- Lists are 1-based, like Scratch, because the audience for a block editor is not usually thinking
+  about zero-based indexing yet. The generated Kotlin does the conversion.
+- Numbers are `Double` throughout, and print as `4` rather than `4.0`.
+- No licence has been chosen for this project yet. Add a `LICENSE` file before publishing it
+  anywhere; `packaging/arch/PKGBUILD` says `custom` until then.

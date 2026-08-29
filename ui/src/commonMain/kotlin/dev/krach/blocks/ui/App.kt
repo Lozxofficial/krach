@@ -38,6 +38,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import dev.krach.blocks.layout.LayoutMetrics
 import dev.krach.blocks.model.Workspace
+import dev.krach.blocks.project.ProjectSerialization
 import dev.krach.blocks.project.ProjectStore
 import dev.krach.blocks.project.Samples
 import kotlinx.coroutines.delay
@@ -193,6 +194,11 @@ private fun TopBar(
             OutlinedButton(onClick = { state.setZoom(state.zoom + 0.15f) }) { Text("+") }
             OutlinedButton(onClick = { state.resetView() }) { Text("Recentre") }
 
+            if (state.selectedBlockId != null) {
+                OutlinedButton(onClick = { state.duplicateSelected() }) { Text("Duplicate") }
+                OutlinedButton(onClick = { state.deleteSelected() }) { Text("Delete") }
+            }
+
             OutlinedTextField(
                 value = state.workspace.name,
                 onValueChange = { state.rename(it) },
@@ -227,36 +233,7 @@ private fun TopBar(
                     )
                     if (hooks != null && hooks.supportsFiles) {
                         HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text("Export project file...") },
-                            onClick = {
-                                menuOpen = false
-                                hooks.exportFile(
-                                    "${state.workspace.name}.krach",
-                                    dev.krach.blocks.project.ProjectSerialization.encode(state.workspace),
-                                )
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Import project file...") },
-                            onClick = {
-                                menuOpen = false
-                                hooks.importFile { text ->
-                                    runCatching {
-                                        state.replaceWorkspace(
-                                            dev.krach.blocks.project.ProjectSerialization.decode(text),
-                                        )
-                                    }.onFailure { state.statusMessage = it.message }
-                                }
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Export Kotlin...") },
-                            onClick = {
-                                menuOpen = false
-                                hooks.exportFile("${state.workspace.name}.kt", state.generatedKotlin)
-                            },
-                        )
+                        FileMenuItems(state, hooks) { menuOpen = false }
                     }
                     HorizontalDivider()
                     DropdownMenuItem(
@@ -287,6 +264,35 @@ private fun TopBar(
     if (saveDialog) {
         SaveProjectDialog(state) { saveDialog = false }
     }
+}
+
+/** Import and export straight to files, on the platforms that have a file chooser. */
+@Composable
+private fun FileMenuItems(state: EditorState, hooks: PlatformHooks, onChosen: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text("Export project file...") },
+        onClick = {
+            onChosen()
+            hooks.exportFile("${state.workspace.name}.krach", ProjectSerialization.encode(state.workspace))
+        },
+    )
+    DropdownMenuItem(
+        text = { Text("Import project file...") },
+        onClick = {
+            onChosen()
+            hooks.importFile { text ->
+                runCatching { state.replaceWorkspace(ProjectSerialization.decode(text)) }
+                    .onFailure { state.statusMessage = it.message }
+            }
+        },
+    )
+    DropdownMenuItem(
+        text = { Text("Export Kotlin...") },
+        onClick = {
+            onChosen()
+            hooks.exportFile("${state.workspace.name}.kt", state.generatedKotlin)
+        },
+    )
 }
 
 private fun speedLabel(delayMs: Long): String = when {

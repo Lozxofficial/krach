@@ -2,14 +2,11 @@ import com.android.build.api.dsl.ApplicationExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 
-// Applied imperatively (rather than through `plugins {}`) so the Android Gradle Plugin lands on the
-// classpath before the Kotlin Android plugin, which requires it.
-plugins {
-    alias(libs.plugins.kotlinAndroid) apply false
-    alias(libs.plugins.composeCompiler) apply false
-    alias(libs.plugins.composeMultiplatform) apply false
-}
-
+// Every plugin here is applied imperatively rather than through a `plugins {}` block. They are all
+// on the classpath already - the Android Gradle Plugin from the root buildscript and the rest from
+// the root `plugins {}` block - and re-requesting one with a version fails when Gradle cannot tell
+// which version put it there. Applying by id also fixes the order: the Kotlin Android plugin
+// insists the Android plugin is applied first.
 apply(plugin = "com.android.application")
 apply(plugin = "org.jetbrains.kotlin.android")
 apply(plugin = "org.jetbrains.kotlin.plugin.compose")

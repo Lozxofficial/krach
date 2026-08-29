@@ -1,7 +1,6 @@
 package dev.krach.blocks.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,12 +33,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.krach.blocks.model.BlockSpec
@@ -270,9 +272,7 @@ fun DragOverlay(state: EditorState, measurer: TextMeasurer, modifier: Modifier =
             ),
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            androidx.compose.ui.graphics.drawscope.withTransform({
-                scale(scale, scale, Offset.Zero)
-            }) {
+            withTransform({ scale(scale, scale, Offset.Zero) }) {
                 val painter = BlockPainter(state.metrics, measurer, alpha = 0.9f)
                 laid.forEach { drawBlockTree(it, painter) }
             }
@@ -280,21 +280,5 @@ fun DragOverlay(state: EditorState, measurer: TextMeasurer, modifier: Modifier =
     }
 }
 
-private fun Modifier.offsetPx(x: Float, y: Float): Modifier = this.then(
-    androidx.compose.foundation.layout.offset {
-        androidx.compose.ui.unit.IntOffset(x.toInt(), y.toInt())
-    },
-)
-
-/** A background that reads as "nothing here yet". */
-@Composable
-fun EmptyCanvasHint(modifier: Modifier = Modifier) {
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Text(
-            text = "Drag a \"when program starts\" block here to begin",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.background(Color.Transparent),
-        )
-    }
-}
+private fun Modifier.offsetPx(x: Float, y: Float): Modifier =
+    offset { IntOffset(x.toInt(), y.toInt()) }
