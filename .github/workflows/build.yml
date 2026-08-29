@@ -28,10 +28,21 @@ jobs:
 
       # The runner ships an Android SDK, so this build covers the desktop and the Android targets.
       - name: Build everything and run the tests
-        run: ./gradlew build --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew build --console=plain 2>&1 | tee build.log
+
+      # Kotlin prints its diagnostics thousands of lines above the Gradle stack trace; pull them out.
+      - name: Compiler errors
+        if: failure()
+        run: |
+          echo "--- Kotlin diagnostics ---"
+          grep -E "^e: |^\*\* |Compilation error|error:" build.log | head -60 || true
+          echo "--- Gradle failure ---"
+          grep -A 8 "What went wrong" build.log | head -40 || true
 
       - name: Assemble the Android debug APK
-        run: ./gradlew :androidApp:assembleDebug --stacktrace
+        run: ./gradlew :androidApp:assembleDebug --console=plain
 
       - name: Upload the APK
         uses: actions/upload-artifact@v4
