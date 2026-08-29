@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.cli.jvm.K2JVMCompiler
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
+import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -89,9 +90,9 @@ class GeneratedKotlinTest {
         val (exitCode, log) = compile(source, sample.name)
         assertEquals(ExitCode.OK, exitCode, "compile failed for \"${sample.name}\":\n$log\n\n$source")
 
-        val java = File(File(System.getProperty("java.home"), "bin"), "java").absolutePath
+        val javaBinary = File(File(System.getProperty("java.home"), "bin"), "java").absolutePath
         val builder = ProcessBuilder(
-            java,
+            javaBinary,
             "-cp",
             listOf(lastClassesDir!!.absolutePath, stdlibPath()).joinToString(File.pathSeparator),
             "ProgramKt",
@@ -104,8 +105,13 @@ class GeneratedKotlinTest {
         val errorReader = Thread { process.errorStream.bufferedReader().forEachLine { errors.appendLine(it) } }
         errorReader.start()
         val output = process.inputStream.bufferedReader().readText()
-        val status = process.waitFor()
-        errorReader.join()
+        // A generated program should finish in well under a second; never wait on it forever.
+        if (!process.waitFor(60, TimeUnit.SECONDS)) {
+            process.destroyForcibly()
+            throw AssertionError("generated program for \"${sample.name}\" did not finish")
+        }
+        val status = process.exitValue()
+        errorReader.join(5_000)
         assertEquals(0, status, "generated program for \"${sample.name}\" exited with $status:\n$errors")
         lastWorkDir?.deleteRecursively()
         return output
