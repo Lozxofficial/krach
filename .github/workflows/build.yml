@@ -56,6 +56,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # Install the platform the app compiles against and accept the licences up front. Left to
+      # itself the Android plugin waits on an interactive licence prompt that never comes.
+      - name: Prepare the Android SDK
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" < /dev/null || true
+
       # One task per step, so a failure names itself instead of hiding inside `build`.
       - name: Compile the editor for desktop
         run: |
