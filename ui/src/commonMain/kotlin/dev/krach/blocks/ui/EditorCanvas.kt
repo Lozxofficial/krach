@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -62,6 +63,9 @@ fun EditorCanvas(state: EditorState, measurer: TextMeasurer, modifier: Modifier 
 
     Box(
         modifier = modifier
+            // Compose does not clip a canvas to its own bounds, so without this a panned workspace
+            // draws its blocks straight over the palette and the panels either side of it.
+            .clipToBounds()
             .background(canvasColor)
             .onGloballyPositioned { coordinates ->
                 state.canvasOrigin = coordinates.positionInRoot()
