@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,6 +19,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -45,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.krach.blocks.model.BlockSpec
 import dev.krach.blocks.model.Category
+import kotlin.math.min
 
 /**
  * The block palette.
@@ -58,6 +62,8 @@ fun Palette(
     state: EditorState,
     measurer: TextMeasurer,
     modifier: Modifier = Modifier,
+    /** On a narrow screen nine chips would eat the whole sidebar, so they become one menu. */
+    compact: Boolean = false,
 ) {
     var category by remember { mutableStateOf(Category.EVENTS) }
     val deleteHint = state.drag?.overDeleteZone == true
@@ -80,21 +86,25 @@ fun Palette(
         tonalElevation = 1.dp,
     ) {
         Column(Modifier.fillMaxSize()) {
-            // The chips wrap onto as many lines as they need. A single scrolling row hid the
-            // later categories on desktop, where there is no swipe and no scrollbar to find.
-            FlowRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Category.entries.forEach { entry ->
-                    CategoryChip(
-                        category = entry,
-                        selected = entry == category,
-                        onClick = { category = entry },
-                    )
+            if (compact) {
+                CategoryPicker(category) { category = it }
+            } else {
+                // The chips wrap onto as many lines as they need. A single scrolling row hid the
+                // later categories on desktop, where there is no swipe and no scrollbar to find.
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Category.entries.forEach { entry ->
+                        CategoryChip(
+                            category = entry,
+                            selected = entry == category,
+                            onClick = { category = entry },
+                        )
+                    }
                 }
             }
             HorizontalDivider()
@@ -136,6 +146,42 @@ fun Palette(
     }
 }
 
+/** One full-width button naming the category, opening a menu of the rest. */
+@Composable
+private fun CategoryPicker(selected: Category, onPick: (Category) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth().padding(6.dp)) {
+        Surface(
+            color = KrachColors.forCategory(selected),
+            contentColor = Color.White,
+            shape = RoundedCornerShape(50),
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(Unit) { detectTapGestures { open = true } },
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(selected.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("\u25be", fontSize = 13.sp)
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Category.entries.forEach { entry ->
+                DropdownMenuItem(
+                    text = { Text(entry.title) },
+                    onClick = {
+                        onPick(entry)
+                        open = false
+                    },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun CategoryChip(category: Category, selected: Boolean, onClick: () -> Unit) {
     val colour = KrachColors.forCategory(category)
@@ -166,30 +212,42 @@ private fun PaletteBlock(state: EditorState, spec: BlockSpec, measurer: TextMeas
     } ?: return
 
     var origin by remember { mutableStateOf(Offset.Zero) }
-    val width = with(density) { laid.rect.width.toDp() }
-    val height = with(density) { (laid.rect.height + state.metrics.notchHeight).toDp() }
+    val fullHeight = laid.rect.height + state.metrics.notchHeight
 
-    Box(
-        modifier = Modifier
-            .size(width, height)
-            .onGloballyPositioned { origin = it.positionInRoot() }
-            .pointerInput(spec.type) {
-                detectDragGestures(
-                    onDragStart = { local -> state.startPaletteDrag(spec, origin + local, local) },
-                    onDrag = { change, amount ->
-                        change.consume()
-                        state.dragBy(amount)
-                    },
-                    onDragEnd = { state.endDrag() },
-                    onDragCancel = { state.cancelDrag() },
-                )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // A wide block in a narrow sidebar is shrunk to fit rather than quietly cut in half.
+        val availablePx = with(density) { maxWidth.toPx() }
+        val previewScale = min(1f, availablePx / laid.rect.width)
+        val width = with(density) { (laid.rect.width * previewScale).toDp() }
+        val height = with(density) { (fullHeight * previewScale).toDp() }
+
+        Box(
+            modifier = Modifier
+                .size(width, height)
+                .onGloballyPositioned { origin = it.positionInRoot() }
+                .pointerInput(spec.type, previewScale) {
+                    detectDragGestures(
+                        // The grab point is in unscaled block units, so undo the preview scale.
+                        onDragStart = { local ->
+                            state.startPaletteDrag(spec, origin + local, local / previewScale)
+                        },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            state.dragBy(amount)
+                        },
+                        onDragEnd = { state.endDrag() },
+                        onDragCancel = { state.cancelDrag() },
+                    )
+                }
+                .pointerInput(spec.type) {
+                    detectTapGestures { state.addFromPalette(spec) }
+                },
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                withTransform({ scale(previewScale, previewScale, Offset.Zero) }) {
+                    drawBlockTree(laid, BlockPainter(state.metrics, measurer))
+                }
             }
-            .pointerInput(spec.type) {
-                detectTapGestures { state.addFromPalette(spec) }
-            },
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawBlockTree(laid, BlockPainter(state.metrics, measurer))
         }
     }
 }

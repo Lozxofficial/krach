@@ -110,6 +110,9 @@ private fun DrawScope.drawBlockBackground(block: BlockLayout, base: Color, paint
 private fun DrawScope.drawBarItems(bar: BarLayout, base: Color, painter: BlockPainter) {
     bar.items.forEach { item ->
         when (item) {
+            // An explicit size and no wrapping: left to itself drawText constrains text to
+            // whatever canvas is left to the right of topLeft, so panning made labels wrap - and
+            // once a block sat past the edge, vanish altogether.
             is LabelItem -> drawText(
                 textMeasurer = painter.measurer,
                 text = item.text,
@@ -117,6 +120,9 @@ private fun DrawScope.drawBarItems(bar: BarLayout, base: Color, painter: BlockPa
                 style = BlockTextStyles.label.copy(
                     color = KrachColors.blockText.copy(alpha = painter.alpha),
                 ),
+                softWrap = false,
+                maxLines = 1,
+                size = Size(item.rect.width, item.rect.height),
             )
 
             is FieldItem -> {
@@ -170,6 +176,9 @@ private fun DrawScope.drawFieldText(value: String, rect: Rect, painter: BlockPai
         text = value,
         topLeft = Offset(rect.x + painter.metrics.fieldPadH, rect.centerY - textHeight / 2f),
         style = BlockTextStyles.field.copy(color = KrachColors.fieldText.copy(alpha = painter.alpha)),
+        softWrap = false,
+        maxLines = 1,
+        size = Size(rect.width, rect.height),
     )
 }
 
