@@ -55,6 +55,12 @@ interface PlatformHooks {
 
     /** Asks the user for a file and hands back its text. */
     fun importFile(onLoaded: (String) -> Unit)
+
+    /** Opens a web address, for platforms that have somewhere to open it. */
+    fun openUrl(url: String): Unit = Unit
+
+    /** False where [openUrl] would do nothing, so the editor can leave the button out. */
+    val canOpenUrls: Boolean get() = false
 }
 
 @Composable
@@ -88,6 +94,11 @@ fun KrachApp(
                 state.statusMessage = null
             }
         }
+
+        // Only offered when the platform can actually open a browser.
+        val openUrl: ((String) -> Unit)? = hooks
+            ?.takeIf { it.canOpenUrls }
+            ?.let { platform -> { url: String -> platform.openUrl(url) } }
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 1000.dp
@@ -125,13 +136,14 @@ fun KrachApp(
                                 OutputPanel(
                                     state = state,
                                     modifier = Modifier.width(380.dp).fillMaxHeight(),
+                                    onOpenUrl = openUrl,
                                 )
                             }
                         }
 
                         if (!wide) {
                             HorizontalDivider()
-                            OutputPanel(state, Modifier.fillMaxWidth().height(230.dp))
+                            OutputPanel(state, Modifier.fillMaxWidth().height(230.dp), openUrl)
                         }
 
                         state.statusMessage?.let { message ->

@@ -26,7 +26,9 @@ import dev.krach.blocks.model.Part
 import dev.krach.blocks.model.SlotType
 import dev.krach.blocks.model.Workspace
 import dev.krach.blocks.net.NoWebAccess
+import dev.krach.blocks.net.ObservingWebAccess
 import dev.krach.blocks.net.WebAccess
+import dev.krach.blocks.net.WebEvent
 import dev.krach.blocks.project.ProjectSerialization
 import dev.krach.blocks.project.ProjectStore
 import dev.krach.blocks.project.Samples
@@ -120,6 +122,13 @@ class EditorState(
 
     val console = mutableStateListOf<ConsoleLine>()
 
+    /** Every request the program has made or answered, newest last. */
+    val webLog = mutableStateListOf<WebEvent>()
+
+    /** Set while a block program is serving, so the Web tab can offer the address. */
+    var listeningUrl by mutableStateOf<String?>(null)
+        private set
+
     var pendingPrompt by mutableStateOf<String?>(null)
         private set
 
@@ -135,6 +144,9 @@ class EditorState(
 
     private val undoStack = ArrayDeque<Workspace>()
     private val redoStack = ArrayDeque<Workspace>()
+
+    /** Wraps whatever networking the platform gave us, so the Web tab sees the traffic. */
+    private val observedWeb = ObservingWebAccess(web) { event -> recordWebEvent(event) }
 
     private var runJob: Job? = null
     private var pendingAnswer: CompletableDeferred<String>? = null
@@ -493,6 +505,8 @@ class EditorState(
         if (running) return
         errorBlockId = null
         console.clear()
+        webLog.clear()
+        listeningUrl = null
         partialLine.clear()
         running = true
         val io = EditorIo()
@@ -501,12 +515,13 @@ class EditorState(
                 workspace = workspace,
                 io = io,
                 options = RunOptions(stepDelayMs = stepDelayMs, reportHighlights = showHighlights),
-                web = web,
+                web = observedWeb,
             ).run()
             io.flush()
             running = false
             highlightedBlockId = null
             pendingPrompt = null
+            listeningUrl = null
             when (result) {
                 RunResult.Completed -> console += ConsoleLine("Finished.", ConsoleKind.INFO)
                 RunResult.Stopped -> console += ConsoleLine("Stopped.", ConsoleKind.INFO)
@@ -526,6 +541,7 @@ class EditorState(
         pendingPrompt = null
         running = false
         highlightedBlockId = null
+        listeningUrl = null
         console += ConsoleLine("Stopped.", ConsoleKind.INFO)
     }
 
@@ -540,6 +556,18 @@ class EditorState(
     fun clearConsole() {
         console.clear()
         partialLine.clear()
+    }
+
+    fun clearWebLog() {
+        webLog.clear()
+    }
+
+    private fun recordWebEvent(event: WebEvent) {
+        webLog += event
+        while (webLog.size > MAX_WEB_EVENTS) webLog.removeAt(0)
+        if (event.kind == WebEvent.Kind.SERVER) {
+            listeningUrl = if (event.detail == "listening") event.target else null
+        }
     }
 
     private inner class EditorIo : RuntimeIo {
@@ -624,6 +652,7 @@ class EditorState(
         const val MAX_ZOOM = 2.5f
 
         private const val MAX_CONSOLE_LINES = 2000
+        private const val MAX_WEB_EVENTS = 500
 
         fun samples(): List<Workspace> = Samples.all()
     }

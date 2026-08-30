@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -37,20 +38,144 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.krach.blocks.net.WebEvent
 
-/** The console and the generated Kotlin, side by side on a big screen and tabbed on a small one. */
+/** What the program is saying: its console, the Kotlin it means, and the web traffic it caused. */
 @Composable
-fun OutputPanel(state: EditorState, modifier: Modifier = Modifier) {
+fun OutputPanel(
+    state: EditorState,
+    modifier: Modifier = Modifier,
+    onOpenUrl: ((String) -> Unit)? = null,
+) {
     var tab by remember { mutableStateOf(0) }
+    val webCount = state.webLog.size
     Column(modifier) {
         TabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Console") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Kotlin") })
+            Tab(
+                selected = tab == 2,
+                onClick = { tab = 2 },
+                text = { Text(if (webCount == 0) "Web" else "Web ($webCount)") },
+            )
         }
         // weight, not fillMaxSize: a Column child that fills would overflow past the tabs.
         when (tab) {
             0 -> ConsolePanel(state, Modifier.weight(1f).fillMaxWidth())
-            else -> CodePanel(state, Modifier.weight(1f).fillMaxWidth())
+            1 -> CodePanel(state, Modifier.weight(1f).fillMaxWidth())
+            else -> WebPanel(state, Modifier.weight(1f).fillMaxWidth(), onOpenUrl)
+        }
+    }
+}
+
+/**
+ * Every request the program made or answered, as it happens.
+ *
+ * A block program that serves HTTP is otherwise invisible - you press Run and nothing appears to
+ * occur - so the address it is listening on gets a banner of its own.
+ */
+@Composable
+fun WebPanel(
+    state: EditorState,
+    modifier: Modifier = Modifier,
+    onOpenUrl: ((String) -> Unit)? = null,
+) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(state.webLog.size) {
+        if (state.webLog.isNotEmpty()) listState.scrollToItem(state.webLog.size - 1)
+    }
+
+    Column(modifier.background(KrachColors.consoleBackground)) {
+        state.listeningUrl?.let { url ->
+            Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Serving on $url",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                    if (onOpenUrl != null) {
+                        TextButton(onClick = { onOpenUrl(url) }) { Text("Open") }
+                    }
+                }
+            }
+        }
+
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (state.webLog.isEmpty()) {
+                Text(
+                    text = "No web traffic yet. Use a Web block to fetch something, or start a " +
+                        "web server and visit it.",
+                    color = KrachColors.consoleText.copy(alpha = 0.55f),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
+            SelectionContainer {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    itemsIndexed(state.webLog) { _, event -> WebEventRow(event) }
+                }
+            }
+        }
+
+        if (state.webLog.isNotEmpty()) {
+            HorizontalDivider()
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = { state.clearWebLog() }) { Text("Clear") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WebEventRow(event: WebEvent) {
+    val marker = when (event.kind) {
+        WebEvent.Kind.OUTGOING -> "\u2192"
+        WebEvent.Kind.INCOMING -> "\u2190"
+        WebEvent.Kind.SERVER -> "\u2022"
+        WebEvent.Kind.FAILED -> "\u2717"
+    }
+    val colour = when (event.kind) {
+        WebEvent.Kind.OUTGOING -> KrachColors.consolePrompt
+        WebEvent.Kind.INCOMING -> KrachColors.consoleIncoming
+        WebEvent.Kind.SERVER -> KrachColors.consoleText.copy(alpha = 0.6f)
+        WebEvent.Kind.FAILED -> KrachColors.consoleError
+    }
+    val headline = buildString {
+        append(marker)
+        if (event.method.isNotEmpty()) append(' ').append(event.method)
+        if (event.target.isNotEmpty()) append(' ').append(event.target)
+        event.status?.let { append("  ").append(it) }
+    }
+
+    Column(Modifier.padding(vertical = 1.dp)) {
+        Text(
+            text = headline,
+            color = colour,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 13.sp,
+        )
+        if (event.detail.isNotEmpty()) {
+            Text(
+                text = "    ${event.detail}",
+                color = KrachColors.consoleText.copy(alpha = 0.75f),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
