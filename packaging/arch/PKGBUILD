@@ -8,13 +8,19 @@
 # desktop is needed at run time.
 
 pkgname=krach-blocks
-pkgver=1.0.0
+# Read from gradle.properties so the package cannot disagree with the app it contains.
+# pacman only sees an upgrade when this rises, so bump krach.version there for a release.
+pkgver=$(sed -n 's/^krach\.version=//p' "${startdir:-.}/../../gradle.properties" 2>/dev/null)
+pkgver=${pkgver:-1.0.0}
 pkgrel=1
 pkgdesc="Block coding for Kotlin - snap blocks together, run them, and read the Kotlin they mean"
 arch=('x86_64' 'aarch64')
 url="https://github.com/lozxofficial/krach"
 license=('custom')
 depends=('hicolor-icon-theme')
+# Replaces any older install of itself rather than sitting alongside it.
+conflicts=('krach-blocks-git')
+provides=("krach-blocks=$pkgver")
 makedepends=('java-environment>=17')
 # The bundled runtime must not be stripped or it stops working.
 options=('!strip' '!debug')

@@ -12,6 +12,15 @@ apply(plugin = "org.jetbrains.kotlin.android")
 apply(plugin = "org.jetbrains.kotlin.plugin.compose")
 apply(plugin = "org.jetbrains.compose")
 
+// Single source of truth: see krach.version in gradle.properties.
+val appVersion: String = providers.gradleProperty("krach.version").getOrElse("1.0.0")
+
+/** 1.4.2 becomes 10402, so each release sorts above the last, which is all Android asks for. */
+fun versionCodeOf(version: String): Int {
+    val parts = version.split('.', '-').mapNotNull { it.toIntOrNull() }
+    return parts.getOrElse(0) { 1 } * 10_000 + parts.getOrElse(1) { 0 } * 100 + parts.getOrElse(2) { 0 }
+}
+
 extensions.configure<ApplicationExtension>("android") {
     namespace = "dev.krach.blocks.android"
     compileSdk = 36
@@ -20,8 +29,8 @@ extensions.configure<ApplicationExtension>("android") {
         applicationId = "dev.krach.blocks"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = versionCodeOf(appVersion)
+        versionName = appVersion
     }
 
     buildTypes {

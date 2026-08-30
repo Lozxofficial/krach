@@ -40,8 +40,22 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # A tag names the release; anything else falls back to whatever gradle.properties says.
+      - name: Work out the version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=$(sed -n 's/^krach\.version=//p' gradle.properties)" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build the installer
-        run: ./gradlew :desktopApp:${{ matrix.task }} --stacktrace
+        run: >
+          ./gradlew :desktopApp:${{ matrix.task }}
+          -Pkrach.version=${{ steps.version.outputs.value }}
+          --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
@@ -58,6 +72,13 @@ jobs:
         run: pacman -Syu --noconfirm git jdk21-openjdk
 
       - uses: actions/checkout@v4
+
+      # The PKGBUILD reads its pkgver straight out of gradle.properties, so stamp it there.
+      - name: Stamp the version from the tag
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            sed -i "s/^krach\.version=.*/krach.version=${GITHUB_REF_NAME#v}/" gradle.properties
+          fi
 
       - name: Build the package
         # makepkg refuses to run as root, so build as a normal user.
