@@ -7,6 +7,15 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
 }
 
+// Single source of truth: see krach.version in gradle.properties.
+val appVersion: String = providers.gradleProperty("krach.version").getOrElse("1.0.0")
+
+// Windows Installer rejects a leading zero major, and silently refuses to upgrade without one.
+require((appVersion.substringBefore('.').toIntOrNull() ?: 0) >= 1) {
+    "krach.version must start at 1 or higher, but is \"$appVersion\": Windows installers " +
+        "reject a 0.x version and will not upgrade one."
+}
+
 kotlin {
     jvm {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
@@ -29,7 +38,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "KrachBlocks"
-            packageVersion = "1.0.0"
+            packageVersion = appVersion
             description = "Krach Blocks - block coding that compiles to Kotlin"
             copyright = "Krach Blocks contributors"
             vendor = "Krach"
@@ -49,7 +58,9 @@ compose.desktop {
                 perUserInstall = true
                 dirChooser = true
                 shortcut = true
-                // Stable identity so upgrades replace the previous install instead of stacking.
+                // Windows matches installs by this id, not by name. Never change it: a new id
+                // makes the next installer a separate product, leaving two Krach Blocks installed
+                // side by side and neither able to replace the other. Raise krach.version instead.
                 upgradeUuid = "6f0a2f1e-7a4c-4a0c-9b6a-8a3f1c5d2e11"
                 iconFile.set(rootProject.file("packaging/icons/icon.ico"))
             }

@@ -74,6 +74,41 @@ Arch is covered by a [PKGBUILD](packaging/arch/PKGBUILD) rather than by jpackage
 about `pacman`. It installs an app image into `/opt/krach-blocks`, a launcher on `PATH`, and a
 desktop entry.
 
+### Updating and removing
+
+| Platform | Update | Remove |
+| --- | --- | --- |
+| Windows | Run the newer `.msi`; it replaces the installed copy in place | Settings → Apps → Krach Blocks → Uninstall |
+| macOS | Open the newer `.dmg` and drag the app over the old one | Drag Krach Blocks from Applications to the Trash |
+| Debian, Ubuntu | `sudo apt install ./krach-blocks_1.2.0_amd64.deb` | `sudo apt remove krach-blocks` |
+| Arch | `cd packaging/arch && makepkg -si` | `sudo pacman -R krach-blocks` |
+| Android | Install the newer APK over the old one | Long-press the icon, then Uninstall |
+
+**Every installer reads one version**, `krach.version` in `gradle.properties`. Raise it before
+building anything you intend to hand to someone: a same-version `.msi` is not an upgrade as far as
+Windows is concerned, and `dpkg` and `pacman` take the same view. For a one-off build, override it:
+
+```sh
+./gradlew :desktopApp:packageReleaseMsi -Pkrach.version=1.2.0
+```
+
+The `installers` workflow takes the version from the tag you push, so `git tag v1.2.0 && git push
+--tags` produces installers that update cleanly over 1.0.0.
+
+Two things that quietly break updates if you change them:
+
+- **`upgradeUuid`** in `desktopApp/build.gradle.kts`. Windows matches installs by that id rather
+  than by name, so changing it makes the next installer a *different product*: you get two copies of
+  Krach Blocks installed side by side and neither can replace the other.
+- **The Android signing key.** An APK only updates one signed with the same key. The debug key that
+  `assembleRelease` uses is fine on your own device, but swapping in a real keystore later forces an
+  uninstall and reinstall, which takes the saved projects with it.
+
+Your saved projects live outside the app and survive both updating and removing - in
+`%APPDATA%\krach-blocks` on Windows, `~/Library/Application Support/krach-blocks` on macOS, and
+`~/.local/share/krach-blocks` on Linux. On Android they live in the app's own storage, so removing
+the app removes them too.
+
 ### Android
 
 Point the build at an Android SDK, then:
