@@ -102,7 +102,9 @@ fun KrachApp(
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 1000.dp
-            val paletteWidth = if (maxWidth < 600.dp) 158.dp else 210.dp
+            // A phone cannot spare five rows of toolbar, so most of it moves into the menu.
+            val compact = maxWidth < 700.dp
+            val paletteWidth = if (compact) 168.dp else 210.dp
             // On a phone the palette eats most of the canvas, so it can be folded away.
             var showPalette by remember { mutableStateOf(true) }
 
@@ -113,6 +115,7 @@ fun KrachApp(
                             state = state,
                             hooks = hooks,
                             dark = dark,
+                            compact = compact,
                             paletteShown = showPalette,
                             onTogglePalette = { showPalette = !showPalette },
                             onToggleTheme = { darkMode = !dark },
@@ -125,6 +128,7 @@ fun KrachApp(
                                     state = state,
                                     measurer = measurer,
                                     modifier = Modifier.width(paletteWidth).fillMaxHeight(),
+                                    compact = compact,
                                 )
                             }
                             EditorCanvas(
@@ -171,6 +175,7 @@ private fun TopBar(
     state: EditorState,
     hooks: PlatformHooks?,
     dark: Boolean,
+    compact: Boolean,
     paletteShown: Boolean,
     onTogglePalette: () -> Unit,
     onToggleTheme: () -> Unit,
@@ -180,6 +185,7 @@ private fun TopBar(
     var speedOpen by remember { mutableStateOf(false) }
     var openDialog by remember { mutableStateOf(false) }
     var saveDialog by remember { mutableStateOf(false) }
+    var renameDialog by remember { mutableStateOf(false) }
 
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
         // Wraps onto a second line rather than scrolling: on desktop a scrolling toolbar can put
@@ -201,7 +207,9 @@ private fun TopBar(
             OutlinedButton(onClick = { state.redo() }, enabled = state.canRedo) { Text("Redo") }
 
             Box {
-                OutlinedButton(onClick = { speedOpen = true }) { Text(speedLabel(state.stepDelayMs)) }
+                if (!compact) {
+                    OutlinedButton(onClick = { speedOpen = true }) { Text(speedLabel(state.stepDelayMs)) }
+                }
                 DropdownMenu(expanded = speedOpen, onDismissRequest = { speedOpen = false }) {
                     listOf(0L to "Full speed", 60L to "Watch it run", 250L to "Slow motion")
                         .forEach { (delayMs, label) ->
@@ -216,34 +224,74 @@ private fun TopBar(
                 }
             }
 
-            OutlinedButton(onClick = { state.zoomTo(state.zoom - 0.15f) }) { Text("−") }
-            Text(
-                text = "${(state.zoom * 100).toInt()}%",
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.height(40.dp).wrapContentHeight(Alignment.CenterVertically),
-            )
-            OutlinedButton(onClick = { state.zoomTo(state.zoom + 0.15f) }) { Text("+") }
-            OutlinedButton(onClick = { state.resetView() }) { Text("Recentre") }
-            OutlinedButton(onClick = onTogglePalette) {
-                Text(if (paletteShown) "Hide blocks" else "Show blocks")
+            if (!compact) {
+                OutlinedButton(onClick = { state.zoomTo(state.zoom - 0.15f) }) { Text("−") }
+                Text(
+                    text = "${(state.zoom * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.height(40.dp).wrapContentHeight(Alignment.CenterVertically),
+                )
+                OutlinedButton(onClick = { state.zoomTo(state.zoom + 0.15f) }) { Text("+") }
+                OutlinedButton(onClick = { state.resetView() }) { Text("Recentre") }
             }
 
-            if (state.selectedBlockId != null) {
+            OutlinedButton(onClick = onTogglePalette) {
+                Text(if (compact) "Blocks" else if (paletteShown) "Hide blocks" else "Show blocks")
+            }
+
+            if (!compact && state.selectedBlockId != null) {
                 OutlinedButton(onClick = { state.duplicateSelected() }) { Text("Duplicate") }
                 OutlinedButton(onClick = { state.deleteSelected() }) { Text("Delete") }
             }
 
-            OutlinedTextField(
-                value = state.workspace.name,
-                onValueChange = { state.rename(it) },
-                singleLine = true,
-                label = { Text("Project") },
-                modifier = Modifier.width(200.dp),
-            )
+            if (!compact) {
+                OutlinedTextField(
+                    value = state.workspace.name,
+                    onValueChange = { state.rename(it) },
+                    singleLine = true,
+                    label = { Text("Project") },
+                    modifier = Modifier.width(200.dp),
+                )
+            }
 
             Box {
                 OutlinedButton(onClick = { menuOpen = true }) { Text("Menu") }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    if (compact) {
+                        DropdownMenuItem(
+                            text = { Text("Zoom in") },
+                            onClick = { menuOpen = false; state.zoomTo(state.zoom + 0.15f) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Zoom out") },
+                            onClick = { menuOpen = false; state.zoomTo(state.zoom - 0.15f) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Recentre (${(state.zoom * 100).toInt()}%)") },
+                            onClick = { menuOpen = false; state.resetView() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Speed: ${speedLabel(state.stepDelayMs)}") },
+                            onClick = { menuOpen = false; speedOpen = true },
+                        )
+                        if (state.selectedBlockId != null) {
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Duplicate block") },
+                                onClick = { menuOpen = false; state.duplicateSelected() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete block") },
+                                onClick = { menuOpen = false; state.deleteSelected() },
+                            )
+                        }
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("Rename project...") },
+                            onClick = { menuOpen = false; renameDialog = true },
+                        )
+                        HorizontalDivider()
+                    }
                     DropdownMenuItem(
                         text = { Text("New project") },
                         onClick = { menuOpen = false; state.newProject() },
@@ -298,6 +346,9 @@ private fun TopBar(
     if (saveDialog) {
         SaveProjectDialog(state) { saveDialog = false }
     }
+    if (renameDialog) {
+        RenameProjectDialog(state) { renameDialog = false }
+    }
 }
 
 /** Import and export straight to files, on the platforms that have a file chooser. */
@@ -326,6 +377,27 @@ private fun FileMenuItems(state: EditorState, hooks: PlatformHooks, onChosen: ()
             onChosen()
             hooks.exportFile("${state.workspace.name}.kt", state.generatedKotlin)
         },
+    )
+}
+
+@Composable
+private fun RenameProjectDialog(state: EditorState, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf(state.workspace.name) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Project name") },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                label = { Text("Name") },
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { state.rename(name); onDismiss() }) { Text("Rename") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
