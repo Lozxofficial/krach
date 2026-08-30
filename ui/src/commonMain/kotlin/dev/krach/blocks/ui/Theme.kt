@@ -22,6 +22,7 @@ object KrachColors {
     val consoleText = Color(0xFFE6E8EB)
     val consoleError = Color(0xFFFF8A80)
     val consolePrompt = Color(0xFF8AB4F8)
+    val consoleIncoming = Color(0xFF81C784)
     val slotFill = Color(0xFFFFFFFF)
     val blockText = Color(0xFFFFFFFF)
     val fieldText = Color(0xFF1F2328)

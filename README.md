@@ -122,7 +122,7 @@ exercised without Compose.
 ./gradlew build                # everything, including the Compose modules
 ```
 
-83 tests cover the interpreter, the editing operations, the layout engine, the web blocks and the
+87 tests cover the interpreter, the editing operations, the layout engine, the web blocks and the
 save format. `KtorWebAccessTest` is the honest one for networking: it starts a server *from blocks*
 on a real port and fetches it *with blocks*, so nothing about the HTTP path is faked. The other
 interesting one is `GeneratedKotlinTest`: it takes each sample program, generates Kotlin from it,
@@ -145,6 +145,11 @@ when program starts
 Run that, open `http://localhost:8080/greet?name=Ada`, and your blocks answer the browser. The
 Kotlin pane shows the `embeddedServer(ServerCIO, port = 8080) { routing { get("/greet") { ... } } }`
 it means.
+
+The right-hand pane has a **Web** tab beside Console and Kotlin, listing every request as it
+happens - `→` for ones the program made, `←` for ones it answered - with status codes and a glimpse
+of each reply. While a server is running that tab shows the address it is listening on, with a
+button to open it (on desktop, where there is a browser to open).
 
 Routes run one at a time, on the same coroutine as the rest of the program, so they share its
 variables and a learner never meets a race condition. A route that fails returns 500 and the server
