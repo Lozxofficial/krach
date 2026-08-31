@@ -89,6 +89,16 @@ object BlockTypes {
     const val REQUEST_PATH = "request_path"
     const val REQUEST_QUERY = "request_query"
     const val REQUEST_BODY = "request_body"
+
+    // Screen
+    const val UI_SCREEN = "ui_screen"
+    const val UI_COLUMN = "ui_column"
+    const val UI_ROW = "ui_row"
+    const val UI_TEXT = "ui_text"
+    const val UI_HEADING = "ui_heading"
+    const val UI_BUTTON = "ui_button"
+    const val UI_INPUT = "ui_input"
+    const val UI_SPACE = "ui_space"
 }
 
 object Catalog {
@@ -701,6 +711,72 @@ object Catalog {
             BlockSpec(
                 BlockTypes.REQUEST_BODY, Category.SERVER, Shape.VALUE,
                 listOf(Part.Label("request body")),
+            ),
+        )
+
+        // ----------------------------------------------------------------- screen
+        add(
+            BlockSpec(
+                BlockTypes.UI_SCREEN, Category.SCREEN, Shape.STACK,
+                listOf(Part.Label("show screen"), Part.Body(Bodies.DO)),
+                help = "Puts a screen on show and keeps it there until you press Stop. The " +
+                    "blocks inside run again every time anything changes, which is exactly how " +
+                    "Compose works.",
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.UI_COLUMN, Category.SCREEN, Shape.STACK,
+                listOf(Part.Label("column"), Part.Body(Bodies.DO)),
+                help = "Stacks what is inside it from top to bottom.",
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.UI_ROW, Category.SCREEN, Shape.STACK,
+                listOf(Part.Label("row"), Part.Body(Bodies.DO)),
+                help = "Lines up what is inside it from left to right.",
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.UI_HEADING, Category.SCREEN, Shape.STACK,
+                listOf(Part.Label("heading"), Part.Slot(Slots.MESSAGE, SlotType.ANY, "My app")),
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.UI_TEXT, Category.SCREEN, Shape.STACK,
+                listOf(Part.Label("text"), Part.Slot(Slots.MESSAGE, SlotType.ANY, "Hello!")),
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.UI_BUTTON, Category.SCREEN, Shape.STACK,
+                listOf(
+                    Part.Label("button"),
+                    Part.Slot(Slots.LABEL, SlotType.TEXT, "Tap me"),
+                    Part.Body(Bodies.DO),
+                ),
+                help = "Runs the blocks inside whenever someone presses it.",
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.UI_INPUT, Category.SCREEN, Shape.STACK,
+                listOf(
+                    Part.Label("input"),
+                    Part.Slot(Slots.LABEL, SlotType.TEXT, "Your name"),
+                    Part.Label("into"),
+                    Part.Field(Fields.VAR, FieldKind.VARIABLE, "count"),
+                ),
+                help = "A box to type in. Whatever is typed goes straight into the variable.",
+            ),
+        )
+        add(
+            BlockSpec(
+                BlockTypes.UI_SPACE, Category.SCREEN, Shape.STACK,
+                listOf(Part.Label("space")),
             ),
         )
     }

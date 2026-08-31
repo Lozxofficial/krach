@@ -133,6 +133,19 @@ Shapes:
 | `query (name)` | value | For /hello?name=Ada, query "name" is "Ada". |
 | `request body` | value |  |
 
+## Screen
+
+| Block | Shape | Notes |
+| --- | --- | --- |
+| `show screen { do }` | stack | Puts a screen on show and keeps it there until you press Stop. The blocks inside run again every time anything changes, which is exactly how Compose works. |
+| `column { do }` | stack | Stacks what is inside it from top to bottom. |
+| `row { do }` | stack | Lines up what is inside it from left to right. |
+| `heading (My app)` | stack |  |
+| `text (Hello!)` | stack |  |
+| `button (Tap me) { do }` | stack | Runs the blocks inside whenever someone presses it. |
+| `input (Your name) into [count]` | stack | A box to type in. Whatever is typed goes straight into the variable. |
+| `space` | stack |  |
+
 ## How values behave
 
 - Numbers are doubles, and print without a trailing `.0`: `4`, not `4.0`.

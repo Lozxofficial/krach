@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="dev.krach.blocks.GeneratedKotlinTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-08-30T13:06:28.204Z" hostname="vm" time="9.67">
-  <properties/>
-  <testcase name="everySampleGeneratesKotlinThatCompiles[desktop]" classname="dev.krach.blocks.GeneratedKotlinTest" time="7.72"/>
-  <testcase name="generatedProgramsBehaveLikeTheInterpreter[desktop]" classname="dev.krach.blocks.GeneratedKotlinTest" time="1.95"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

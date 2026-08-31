@@ -13,6 +13,7 @@ enum class Category(val title: String, val colorArgb: Long) {
     FUNCTIONS("Functions", 0xFFCF63CF),
     WEB("Web", 0xFF16A3A3),
     SERVER("Server", 0xFF6C7AE0),
+    SCREEN("Screen", 0xFF7C4DFF),
 }
 
 /** How a block is drawn, and therefore where it is allowed to be dropped. */
@@ -149,6 +150,7 @@ object Slots {
     const val NAME = "name"
     const val STATUS = "status"
     const val BODY = "body"
+    const val LABEL = "label"
 }
 
 /** Body (mouth) names. */

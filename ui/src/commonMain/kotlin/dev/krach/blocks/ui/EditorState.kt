@@ -148,6 +148,9 @@ class EditorState(
     /** Wraps whatever networking the platform gave us, so the Web tab sees the traffic. */
     private val observedWeb = ObservingWebAccess(web) { event -> recordWebEvent(event) }
 
+    /** Where a running program's screen lives. Compose draws straight from it. */
+    val screens = ComposeUiHost()
+
     private var runJob: Job? = null
     private var pendingAnswer: CompletableDeferred<String>? = null
     private val partialLine = StringBuilder()
@@ -516,6 +519,7 @@ class EditorState(
                 io = io,
                 options = RunOptions(stepDelayMs = stepDelayMs, reportHighlights = showHighlights),
                 web = observedWeb,
+                screens = screens,
             ).run()
             io.flush()
             running = false

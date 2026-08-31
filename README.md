@@ -30,8 +30,8 @@ fun main() {
 
 ## What is in the box
 
-- **66 blocks** across eleven categories: events, control flow, output, logic, maths, text,
-  variables, lists, your own functions, and the web - both calling it and serving it.
+- **74 blocks** across twelve categories: events, control flow, output, logic, maths, text,
+  variables, lists, your own functions, the web - both calling it and serving it - and screens.
   [docs/BLOCKS.md](docs/BLOCKS.md) lists every one.
 - **A real editor.** Drag blocks from the palette or around the canvas, with snapping, drop
   indicators, nested C-blocks, expression slots that only accept expressions, and condition slots
@@ -43,8 +43,11 @@ fun main() {
 - **The web, both ways.** Blocks fetch pages and JSON APIs, and blocks *serve* HTTP: drop routes
   into a "web server on port" block and your program answers a browser. Both run on
   [Ktor](https://ktor.io), and the generated Kotlin is real Ktor client and `embeddedServer` code.
-- **Seven example programs** to open from the menu: Hello blocks, FizzBuzz, Shopping list, Guess the
-  number, Functions, Web request, and Web server.
+- **Screens made of blocks.** Drop a `show screen` block, fill it with headings, text, rows,
+  buttons and input boxes, and press Run: the App tab draws it with real Compose, and the Kotlin
+  pane shows the `Column`/`Button`/`OutlinedTextField` it means.
+- **Eight example programs** to open from the menu: Hello blocks, FizzBuzz, Shopping list, Guess the
+  number, Functions, Web request, Web server, and Counter app.
 
 ## Running it
 
@@ -167,6 +170,29 @@ checked against string assertions is a code generator that quietly emits nonsens
 
 `./gradlew :core:desktopTest` also writes the generated Kotlin for every sample into
 `core/build/generated-samples/`, if you want to read it.
+
+## The screen blocks
+
+```
+when program starts
+  set count to 0
+  show screen
+    heading "Counter"
+    text  join("Count: ", count)
+    row
+      button "Add one"  ->  change count by 1
+      button "Reset"    ->  set count to 0
+```
+
+The blocks inside `show screen` are not run once and kept - they run **again** after every press
+and every keystroke, so what is drawn always follows from the current variables. That is Compose's
+central idea, arrived at from the other end, and it is the reason the generated code keeps those
+variables in `mutableStateOf` and reaches them through a property: read one while drawing and
+Compose knows to redraw when it changes.
+
+`:core` has no Compose dependency. The interpreter builds a tree of plain data - `UiNode.Column`,
+`UiNode.Button` and friends - and `:ui` draws it. That is what lets a screen be tested by
+inspecting the tree it produced rather than by driving a user interface.
 
 ## The web blocks
 
