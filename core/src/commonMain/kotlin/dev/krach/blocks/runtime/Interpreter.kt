@@ -696,8 +696,8 @@ class Interpreter(
         var node: JsonElement = root
         for (segment in path.split('.').filter { it.isNotEmpty() }) {
             val next = when (node) {
-                is JsonObject -> (node as JsonObject)[segment]
-                is JsonArray -> segment.toIntOrNull()?.let { (node as JsonArray).getOrNull(it) }
+                is JsonObject -> node[segment]
+                is JsonArray -> segment.toIntOrNull()?.let { node.getOrNull(it) }
                 else -> null
             } ?: return KValue.EMPTY
             node = next
