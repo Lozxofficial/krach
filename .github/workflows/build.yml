@@ -70,6 +70,13 @@ jobs:
           set -o pipefail
           ./gradlew :ui:compileKotlinDesktop --console=plain --no-daemon 2>&1 | tee build.log
 
+      # Compiles the Compose that the screen blocks generate. It can only run here: :core has no
+      # Compose on any classpath, which is exactly why the check lives in this module.
+      - name: Check the generated Compose compiles
+        run: |
+          set -o pipefail
+          ./gradlew :ui:desktopTest --console=plain --no-daemon 2>&1 | tee -a build.log
+
       - name: Build the desktop app
         run: |
           set -o pipefail
