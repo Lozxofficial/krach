@@ -44,6 +44,8 @@ class GeneratedComposeTest {
                         // Without this every composable call is rejected: the plugin is what
                         // teaches the compiler what @Composable means.
                         "-Xplugin=${composeCompilerPlugin()}",
+                        // kotlinc defaults to JVM target 1.8, and Compose is built for 11 and up.
+                        "-jvm-target", "17",
                         "-nowarn",
                         "-Xsuppress-version-warnings",
                         sourceFile.absolutePath,

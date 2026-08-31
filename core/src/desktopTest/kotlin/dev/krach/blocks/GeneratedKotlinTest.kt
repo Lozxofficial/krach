@@ -79,6 +79,7 @@ class GeneratedKotlinTest {
                 stream,
                 "-d", classesDir.absolutePath,
                 "-classpath", compileClasspath(),
+                "-jvm-target", "17", // what the project itself targets
                 "-nowarn",
                 "-Xsuppress-version-warnings",
                 sourceFile.absolutePath,
