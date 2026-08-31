@@ -23,3 +23,15 @@ plugins {
 
 val androidEnabled = gradle.extra["krach.androidEnabled"] as Boolean
 extra["krach.androidEnabled"] = androidEnabled
+
+subprojects {
+    // A failing test should say why in the build log. Without this the assertion message - which
+    // for the code generator tests carries the compiler output - only reaches the HTML report.
+    tasks.withType<Test>().configureEach {
+        testLogging {
+            events("failed")
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            showStackTraces = false
+        }
+    }
+}

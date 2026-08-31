@@ -41,6 +41,9 @@ class GeneratedComposeTest {
                         stream,
                         "-d", classes.absolutePath,
                         "-classpath", composeClasspath(),
+                        // Without this every composable call is rejected: the plugin is what
+                        // teaches the compiler what @Composable means.
+                        "-Xplugin=${composeCompilerPlugin()}",
                         "-nowarn",
                         "-Xsuppress-version-warnings",
                         sourceFile.absolutePath,
@@ -56,6 +59,13 @@ class GeneratedComposeTest {
             }
         }
     }
+
+    private fun composeCompilerPlugin(): String =
+        System.getProperty("java.class.path")
+            .split(File.pathSeparator)
+            .first { entry ->
+                entry.substringAfterLast(File.separatorChar).startsWith("kotlin-compose-compiler-plugin")
+            }
 
     /** Everything this test runs with, minus the compiler itself. */
     private fun composeClasspath(): String =
