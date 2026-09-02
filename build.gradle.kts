@@ -33,5 +33,23 @@ subprojects {
             exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
             showStackTraces = false
         }
+
+        // And a passing run should say how many tests passed. A green build only means nothing
+        // failed: a test class that was never discovered looks exactly the same from the outside,
+        // which is a bad way to find out that a check you were relying on has not been running.
+        val taskPath = path
+        addTestListener(object : TestListener {
+            override fun beforeSuite(suite: TestDescriptor) = Unit
+            override fun beforeTest(test: TestDescriptor) = Unit
+            override fun afterTest(test: TestDescriptor, result: TestResult) = Unit
+            override fun afterSuite(suite: TestDescriptor, result: TestResult) {
+                // The root suite, once per test task, rather than one line per class.
+                if (suite.parent != null) return
+                logger.lifecycle(
+                    "$taskPath: ${result.testCount} tests, ${result.successfulTestCount} passed, " +
+                        "${result.failedTestCount} failed, ${result.skippedTestCount} skipped",
+                )
+            }
+        })
     }
 }
