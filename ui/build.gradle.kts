@@ -43,6 +43,16 @@ kotlin {
                 implementation(libs.kotlinx.coroutines.swing)
             }
         }
+        val desktopTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
+                // GeneratedComposeTest compiles the Compose the code generator emits. It lives
+                // here rather than in :core because this is the module that actually has Compose.
+                implementation(libs.kotlin.compiler.embeddable)
+                // @Composable code cannot be compiled without the Compose compiler plugin.
+                implementation(libs.kotlin.compose.compiler.embeddable)
+            }
+        }
         if (androidEnabled) {
             val androidMain by getting {
                 dependencies {

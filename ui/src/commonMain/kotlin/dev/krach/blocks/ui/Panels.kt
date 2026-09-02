@@ -49,6 +49,13 @@ fun OutputPanel(
 ) {
     var tab by remember { mutableStateOf(0) }
     val webCount = state.webLog.size
+    val showing = state.screens.screen != null
+
+    // A program that draws a screen should not have to be hunted for behind a tab.
+    LaunchedEffect(showing) {
+        if (showing) tab = 3
+    }
+
     Column(modifier) {
         TabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Console") })
@@ -58,12 +65,18 @@ fun OutputPanel(
                 onClick = { tab = 2 },
                 text = { Text(if (webCount == 0) "Web" else "Web ($webCount)") },
             )
+            Tab(
+                selected = tab == 3,
+                onClick = { tab = 3 },
+                text = { Text(if (showing) "App \u25cf" else "App") },
+            )
         }
         // weight, not fillMaxSize: a Column child that fills would overflow past the tabs.
         when (tab) {
             0 -> ConsolePanel(state, Modifier.weight(1f).fillMaxWidth())
             1 -> CodePanel(state, Modifier.weight(1f).fillMaxWidth())
-            else -> WebPanel(state, Modifier.weight(1f).fillMaxWidth(), onOpenUrl)
+            2 -> WebPanel(state, Modifier.weight(1f).fillMaxWidth(), onOpenUrl)
+            else -> AppPanel(state, Modifier.weight(1f).fillMaxWidth())
         }
     }
 }
@@ -134,6 +147,32 @@ fun WebPanel(
                 horizontalArrangement = Arrangement.End,
             ) {
                 TextButton(onClick = { state.clearWebLog() }) { Text("Clear") }
+            }
+        }
+    }
+}
+
+/** The screen a running program is showing, drawn for real. */
+@Composable
+fun AppPanel(state: EditorState, modifier: Modifier = Modifier) {
+    val screen = state.screens.screen
+    Surface(modifier, color = MaterialTheme.colorScheme.surface) {
+        if (screen == null) {
+            Text(
+                text = "Nothing on screen. Add a \"show screen\" block from the Screen category " +
+                    "and press Run.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp),
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+            ) {
+                ScreenView(screen) { event -> state.screens.send(event) }
             }
         }
     }

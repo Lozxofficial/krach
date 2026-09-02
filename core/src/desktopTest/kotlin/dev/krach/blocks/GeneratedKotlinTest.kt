@@ -29,7 +29,9 @@ class GeneratedKotlinTest {
 
     @Test
     fun everySampleGeneratesKotlinThatCompiles() {
-        Samples.all().forEach { sample ->
+        // Samples that draw a screen are compiled by :ui instead - Compose is deliberately absent
+        // from :core, so there is nothing here to compile their output against.
+        Samples.all().filterNot(::drawsAScreen).forEach { sample ->
             val source = KotlinCodeGen.generate(sample)
             val (exitCode, log) = compile(source, sample.name)
             assertEquals(
@@ -59,6 +61,12 @@ class GeneratedKotlinTest {
         }
     }
 
+    private fun drawsAScreen(sample: Workspace): Boolean =
+        sample.scripts
+            .flatMap { it.blocks }
+            .flatMap { it.selfAndDescendants() }
+            .any { it.type.startsWith("ui_") }
+
     // ------------------------------------------------------------------- plumbing
 
     private fun compile(source: String, name: String): Pair<ExitCode, String> {
@@ -71,6 +79,7 @@ class GeneratedKotlinTest {
                 stream,
                 "-d", classesDir.absolutePath,
                 "-classpath", compileClasspath(),
+                "-jvm-target", "17", // what the project itself targets
                 "-nowarn",
                 "-Xsuppress-version-warnings",
                 sourceFile.absolutePath,

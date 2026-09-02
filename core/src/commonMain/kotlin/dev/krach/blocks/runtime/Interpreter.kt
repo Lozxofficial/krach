@@ -14,6 +14,10 @@ import dev.krach.blocks.net.WebAccess
 import dev.krach.blocks.net.WebReply
 import dev.krach.blocks.net.WebRequest
 import dev.krach.blocks.net.WebResponse
+import dev.krach.blocks.screen.NoUiHost
+import dev.krach.blocks.screen.UiEvent
+import dev.krach.blocks.screen.UiHost
+import dev.krach.blocks.screen.UiNode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
@@ -125,6 +129,7 @@ class Interpreter(
     private val options: RunOptions = RunOptions(),
     private val random: Random = Random.Default,
     private val web: WebAccess = NoWebAccess,
+    private val screens: UiHost = NoUiHost,
 ) {
     private val globals = LinkedHashMap<String, KValue>()
     private val lists = LinkedHashMap<String, MutableList<KValue>>()
@@ -139,6 +144,9 @@ class Interpreter(
 
     /** Routes run one at a time: block programs have no idea what a race condition is. */
     private val requestLock = Mutex()
+
+    /** Non-null only while a screen is being built, and collecting what to draw. */
+    private var uiChildren: MutableList<UiNode>? = null
 
     /** Variable values after the run, handy for tests and for a future watch pane. */
     val variables: Map<String, KValue> get() = globals
@@ -293,6 +301,33 @@ class Interpreter(
             BlockTypes.CALL -> callFunction(block)
 
             BlockTypes.SERVER_START -> runServer(block)
+
+            BlockTypes.UI_SCREEN -> showScreen(block)
+
+            BlockTypes.UI_COLUMN -> addToScreen(block, UiNode.Column(childNodes(block)))
+            BlockTypes.UI_ROW -> addToScreen(block, UiNode.Row(childNodes(block)))
+
+            BlockTypes.UI_TEXT ->
+                addToScreen(block, UiNode.Text(input(block, Slots.MESSAGE).asText()))
+
+            BlockTypes.UI_HEADING ->
+                addToScreen(block, UiNode.Text(input(block, Slots.MESSAGE).asText(), heading = true))
+
+            BlockTypes.UI_BUTTON -> addToScreen(
+                block,
+                UiNode.Button(label = input(block, Slots.LABEL).asText(), actionId = block.id),
+            )
+
+            BlockTypes.UI_INPUT -> addToScreen(
+                block,
+                UiNode.Field(
+                    label = input(block, Slots.LABEL).asText(),
+                    value = readVariable(block.field(Fields.VAR, "count")).asText(),
+                    fieldId = block.id,
+                ),
+            )
+
+            BlockTypes.UI_SPACE -> addToScreen(block, UiNode.Space)
 
             BlockTypes.SERVER_ROUTE -> throw BlockError(
                 block.id,
@@ -488,6 +523,65 @@ class Interpreter(
         }
     }
 
+    // ---------------------------------------------------------------------- screen
+
+    /**
+     * Shows a screen and stays there until the program is stopped.
+     *
+     * The body is not run once and kept - it is run again after every press and every keystroke, so
+     * what is drawn always follows from the current variables. That is the whole idea behind
+     * Compose, arrived at from the other direction.
+     */
+    private suspend fun showScreen(block: Block) {
+        val screen = buildScreen(block)
+        io.writeLine("Showing a screen - press Stop to close it.")
+        try {
+            screens.show(screen) { event ->
+                handleScreenEvent(block, event)
+            }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (unsupported: UnsupportedOperationException) {
+            throw BlockError(block.id, unsupported.message ?: NoUiHost.MESSAGE)
+        }
+        io.writeLine("Screen closed.")
+    }
+
+    private suspend fun handleScreenEvent(screenBlock: Block, event: UiEvent): UiNode {
+        when (val source = workspace.findBlock(event.id)) {
+            null -> Unit
+            else -> when (source.type) {
+                BlockTypes.UI_BUTTON -> execSequence(source.body(Bodies.DO))
+                BlockTypes.UI_INPUT ->
+                    setVariable(source.field(Fields.VAR, "count"), KValue.Text(event.value))
+
+                else -> Unit
+            }
+        }
+        return buildScreen(screenBlock)
+    }
+
+    private suspend fun buildScreen(block: Block): UiNode = UiNode.Column(childNodes(block))
+
+    /** Runs a body with the drawing collected rather than performed. */
+    private suspend fun childNodes(block: Block): List<UiNode> {
+        val collected = mutableListOf<UiNode>()
+        val previous = uiChildren
+        uiChildren = collected
+        try {
+            execSequence(block.body(Bodies.DO))
+        } finally {
+            uiChildren = previous
+        }
+        return collected
+    }
+
+    private fun addToScreen(block: Block, node: UiNode) {
+        val children = uiChildren
+            ?: throw BlockError(block.id, "This block only works inside a \"show screen\" block")
+        children.add(node)
+    }
+
     // ------------------------------------------------------------------------- web
 
     private class Route(val method: String, val path: String, val body: List<Block>)
@@ -602,8 +696,8 @@ class Interpreter(
         var node: JsonElement = root
         for (segment in path.split('.').filter { it.isNotEmpty() }) {
             val next = when (node) {
-                is JsonObject -> (node as JsonObject)[segment]
-                is JsonArray -> segment.toIntOrNull()?.let { (node as JsonArray).getOrNull(it) }
+                is JsonObject -> node[segment]
+                is JsonArray -> segment.toIntOrNull()?.let { node.getOrNull(it) }
                 else -> null
             } ?: return KValue.EMPTY
             node = next

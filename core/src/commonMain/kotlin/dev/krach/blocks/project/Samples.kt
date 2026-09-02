@@ -20,6 +20,7 @@ object Samples {
         functions(),
         webRequest(),
         webServer(),
+        counterApp(),
     )
 
     fun named(name: String): Workspace? = all().firstOrNull { it.name == name }
@@ -289,6 +290,45 @@ object Samples {
                                 join(text("Greetings so far: "), variable("visits")),
                             ),
                         ),
+                ),
+            ),
+        ),
+    )
+
+    fun counterApp(): Workspace = Workspace(
+        name = "Counter app",
+        variables = listOf("count", "name"),
+        lists = listOf("items"),
+        scripts = listOf(
+            script(
+                40.0, 40.0,
+                b(BlockTypes.ON_START),
+                b(BlockTypes.VAR_SET, Fields.VAR to "count").lit(Slots.VALUE, "0"),
+                b(BlockTypes.VAR_SET, Fields.VAR to "name").lit(Slots.VALUE, "world"),
+                b(BlockTypes.UI_SCREEN).body(
+                    Bodies.DO,
+                    b(BlockTypes.UI_HEADING).lit(Slots.MESSAGE, "Counter"),
+                    b(BlockTypes.UI_TEXT).slot(
+                        Slots.MESSAGE,
+                        join(text("Count: "), variable("count")),
+                    ),
+                    b(BlockTypes.UI_ROW).body(
+                        Bodies.DO,
+                        b(BlockTypes.UI_BUTTON).lit(Slots.LABEL, "Add one").body(
+                            Bodies.DO,
+                            b(BlockTypes.VAR_CHANGE, Fields.VAR to "count").lit(Slots.VALUE, "1"),
+                        ),
+                        b(BlockTypes.UI_BUTTON).lit(Slots.LABEL, "Reset").body(
+                            Bodies.DO,
+                            b(BlockTypes.VAR_SET, Fields.VAR to "count").lit(Slots.VALUE, "0"),
+                        ),
+                    ),
+                    b(BlockTypes.UI_SPACE),
+                    b(BlockTypes.UI_INPUT, Fields.VAR to "name").lit(Slots.LABEL, "Your name"),
+                    b(BlockTypes.UI_TEXT).slot(
+                        Slots.MESSAGE,
+                        join(text("Hello, "), join(variable("name"), text("!"))),
+                    ),
                 ),
             ),
         ),
