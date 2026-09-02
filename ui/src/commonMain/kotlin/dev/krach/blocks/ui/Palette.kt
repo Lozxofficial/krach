@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +68,14 @@ fun Palette(
 ) {
     var category by remember { mutableStateOf(Category.EVENTS) }
     val deleteHint = state.drag?.overDeleteZone == true
+
+    // Dragging a block back here deletes it, and the zone is whatever rectangle the palette
+    // occupies. Folding the palette away has to take the zone with it: onGloballyPositioned does
+    // not fire on the way out, so without this the last rectangle stayed armed and a block dragged
+    // down the left edge of a phone screen vanished into a palette that was no longer there.
+    DisposableEffect(Unit) {
+        onDispose { state.deleteZone = null }
+    }
 
     Surface(
         modifier = modifier.onGloballyPositioned { coordinates ->
